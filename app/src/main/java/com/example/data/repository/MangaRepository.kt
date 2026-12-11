@@ -202,9 +202,80 @@ class MangaRepository(private val db: AppDatabase, private val app: Application)
                 return@withContext true
             }
         } catch (e: Throwable) {
-            // network failure or extension incompatibility â leave existing data (if any) and let the UI offer a retry
+            android.util.Log.w("MangaRepository", "loadChapters failed for $fullMangaId", e)
+            if (existing.isEmpty()) throw e
         }
         false
+    }
+
+    /**
+     * Fetch manga details and chapter list together in a single source call (uses `getMangaUpdate`
+     * with both flags on Tachiyomi/Keiyoushi extensions), preserving existing library/reading
+     * progress and chapter read/bookmark states.
+     */
+    suspend fun refreshMangaDetailAndChapters(fullMangaId: String) = withContext(Dispatchers.IO) {
+        val existingManga = db.mangaDao().getMangaById(fullMangaId)
+        val existingChapters = db.chapterDao().getChaptersListForManga(fullMangaId)
+        val src = SourceRegistry.source(fullMangaId.substringBefore(":"))
+        val (freshManga, freshChapters) = try {
+            src.getDetailsAndChapters(fullMangaId)
+        } catch (e: Throwable) {
+            android.util.Log.w("MangaRepository", "getDetailsAndChapters failed for $fullMangaId", e)
+            var detailErr: Throwable? = null
+            val d = try {
+                src.getDetails(fullMangaId)
+            } catch (de: Throwable) {
+                detailErr = de
+                null
+            }
+            val c = try {
+                src.getChapters(fullMangaId)
+            } catch (ce: Throwable) {
+                if (existingChapters.isEmpty()) throw ce
+                emptyList()
+            }
+            if (d == null && existingManga == null && detailErr != null) throw detailErr
+            (d ?: existingManga) to c
+        }
+
+        if (freshManga != null) {
+            if (existingManga == null) {
+                db.mangaDao().insertManga(freshManga)
+            } else {
+                db.mangaDao().updateManga(
+                    freshManga.copy(
+                        title = freshManga.title.ifBlank { existingManga.title },
+                        coverUrl = freshManga.coverUrl.ifBlank { existingManga.coverUrl },
+                        inLibrary = existingManga.inLibrary,
+                        category = existingManga.category,
+                        lastReadChapterId = existingManga.lastReadChapterId,
+                        lastReadChapterName = existingManga.lastReadChapterName,
+                        lastReadPage = existingManga.lastReadPage,
+                        lastReadTimestamp = existingManga.lastReadTimestamp,
+                        unreadCount = existingManga.unreadCount,
+                        bookmarkCount = existingManga.bookmarkCount,
+                        rating = existingManga.rating
+                    )
+                )
+            }
+        }
+
+        if (freshChapters.isNotEmpty()) {
+            val existingById = existingChapters.associateBy { it.id }
+            db.chapterDao().insertChapters(
+                freshChapters.map { ch ->
+                    val old = existingById[ch.id]
+                    if (old != null) {
+                        ch.copy(
+                            read = old.read,
+                            bookmarked = old.bookmarked,
+                            lastPageRead = old.lastPageRead,
+                            totalPages = old.totalPages
+                        )
+                    } else ch
+                }
+            )
+        }
     }
 
     /** Live page-image URLs for a chapter (via the chapter's raw source id stored in [ChapterEntity.fetchUrl]). */

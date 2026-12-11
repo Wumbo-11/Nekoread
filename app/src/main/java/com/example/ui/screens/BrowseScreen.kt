@@ -223,12 +223,14 @@ fun BrowseScreen(
     // resetting to the Sources list.
     tagSearch: Pair<String, String>? = null,
     globalTagSearch: String? = null,
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    externalTabIndex: Int? = null,
+    onExternalTabChange: ((Int) -> Unit)? = null
 ) {
     // rememberSaveable (not remember): the user's tab/source/search must survive navigating to a
     // manga detail screen and back — with plain `remember` the whole Browse composable resets to
     // the Sources tab on return, which felt like being "thrown out" of the catalog.
-    var selectedTabIndex by rememberSaveable { mutableIntStateOf(TAB_SOURCES) }
+    var selectedTabIndex by rememberSaveable { mutableIntStateOf(externalTabIndex ?: TAB_SOURCES) }
     // Programmatic tab target: set synchronously alongside selectedTabIndex by every tab
     // writer (pill taps, source open, tag search, exit). The settle collector below adopts
     // a swipe ONLY when no jump is pending - without this, a tap's own settle emission
@@ -237,6 +239,13 @@ fun BrowseScreen(
     fun goToBrowseTab(i: Int) {
         browseTarget = i
         selectedTabIndex = i
+        onExternalTabChange?.invoke(i)
+    }
+    LaunchedEffect(externalTabIndex) {
+        if (externalTabIndex != null && externalTabIndex != selectedTabIndex) {
+            browseTarget = externalTabIndex
+            selectedTabIndex = externalTabIndex
+        }
     }
     val tabs = listOf("Sources", "Global", "Catalog", "Extensions", "Repos")
 
@@ -398,6 +407,7 @@ fun BrowseScreen(
                     browseTarget = null
                 } else if (p != selectedTabIndex) {
                     selectedTabIndex = p
+                    onExternalTabChange?.invoke(p)
                     if (p == TAB_CATALOG && activeSourceId.isNotBlank() &&
                         catalogResults.isEmpty() && !catalogLoading
                     ) {
@@ -486,7 +496,7 @@ fun BrowseScreen(
                         }
                     }
                 }
-            } else {
+            } else if (externalTabIndex == null) {
                 // Floating rounded glass pill (Hikari/taskbar style), matching the bottom nav pill.
                 FloatingTopAppBar {
                     Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {

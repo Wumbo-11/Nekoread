@@ -36,6 +36,13 @@ interface MangaSource {
     suspend fun popular(page: Int): List<MangaEntity> = latest(page)
     suspend fun getDetails(fullMangaId: String): MangaEntity
     suspend fun getChapters(fullMangaId: String): List<ChapterEntity>
+
+    /** Combined details + chapters fetch. Extension sources override this to run a single
+     *  `getMangaUpdate(fetchDetails = true, fetchChapters = true)` call (parallel on KeiSource
+     *  and single-request on page-based sources). */
+    suspend fun getDetailsAndChapters(fullMangaId: String): Pair<MangaEntity, List<ChapterEntity>> =
+        getDetails(fullMangaId) to getChapters(fullMangaId)
+
     suspend fun getPageUrls(rawChapterId: String): List<String>
 
     /**

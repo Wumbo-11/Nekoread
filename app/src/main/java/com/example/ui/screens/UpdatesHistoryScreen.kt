@@ -144,68 +144,64 @@ fun UpdatesHistoryScreen(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            // Floating rounded glass pill (Hikari/taskbar style), matching the bottom nav pill.
-            FloatingTopAppBar {
-                Column(Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(proButtonGradient()).padding(7.dp)) {
-                            Icon(Icons.Default.History, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("History ", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium)
-                                Text("& Updates", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium.copy(brush = proButtonGradient()))
-                            }
-                            Text("Your recent activity and latest updates", style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(
-                            onClick = {
-                                historySearchOpen = !historySearchOpen
-                                if (!historySearchOpen) historyQuery = ""
-                            },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                if (historySearchOpen) Icons.Default.Close else Icons.Default.Search,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                        Box {
-                            IconButton(onClick = { historyMenuOpen = true }, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                            }
-                            DropdownMenu(
-                                expanded = historyMenuOpen,
-                                onDismissRequest = { historyMenuOpen = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Clear history") },
-                                    onClick = {
-                                        historyMenuOpen = false
-                                        showClearConfirm = true
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    if (historySearchOpen) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = historyQuery,
-                            onValueChange = { historyQuery = it },
-                            placeholder = { Text("Search history...") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+            // Compact sub-bar directly under the unified top navigation bar.
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        ProSegmented(
+                            options = listOf("History" to Icons.Default.History, "Updates" to Icons.Default.Notifications),
+                            selected = selectedTabIndex,
+                            onSelect = { goToHistoryTab(it) }
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    ProSegmented(
-                        options = listOf("History" to Icons.Default.History, "Updates" to Icons.Default.Notifications),
-                        selected = selectedTabIndex,
-                        onSelect = { goToHistoryTab(it) }
+                    Spacer(Modifier.width(6.dp))
+                    IconButton(
+                        onClick = {
+                            historySearchOpen = !historySearchOpen
+                            if (!historySearchOpen) historyQuery = ""
+                        },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            if (historySearchOpen) Icons.Default.Close else Icons.Default.Search,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Box {
+                        IconButton(onClick = { historyMenuOpen = true }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Default.MoreVert, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+                        }
+                        DropdownMenu(
+                            expanded = historyMenuOpen,
+                            onDismissRequest = { historyMenuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Clear history") },
+                                onClick = {
+                                    historyMenuOpen = false
+                                    showClearConfirm = true
+                                }
+                            )
+                        }
+                    }
+                }
+                if (historySearchOpen) {
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = historyQuery,
+                        onValueChange = { historyQuery = it },
+                        placeholder = { Text("Search history...") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }

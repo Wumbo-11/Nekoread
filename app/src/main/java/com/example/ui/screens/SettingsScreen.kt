@@ -191,24 +191,6 @@ fun SettingsScreen(
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
-        topBar = {
-            FloatingTopAppBar {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(proButtonGradient()).padding(7.dp)) {
-                        Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            ProTitle(text = "Settings", modifier = Modifier.weight(1f, fill = false))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Build ${BuildInfo.VERSION}", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1)
-                        }
-                        Text("Customize your reading experience and manage your data", style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        },
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         LazyColumn(

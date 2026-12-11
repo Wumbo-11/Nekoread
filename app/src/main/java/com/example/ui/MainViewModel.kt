@@ -572,10 +572,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _detailLoading.value = true
             _detailError.value = null
             try {
-                repository.ensureMangaInDb(mangaId)
-                // Force a chapter-list refresh so cached chapters get corrected 1..N numbers
-                // (they were once numbered inverted); loadChapters preserves read state.
-                repository.loadChapters(mangaId, force = true)
+                repository.refreshMangaDetailAndChapters(mangaId)
             } catch (e: Throwable) {
                 _detailError.value = e.describe()
             } finally {

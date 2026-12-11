@@ -225,101 +225,105 @@ fun LibraryScreen(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            // Floating rounded glass pill (Hikari/taskbar style), matching the bottom nav pill.
-            FloatingTopAppBar {
-                // Compact two-row header: title + actions on the first row, category chips on their
-                // own full-width row below so every option stays visible and nothing gets clipped.
-                Column {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                            .padding(horizontal = 4.dp)
-                    ) {
-                        if (selectionMode) {
-                            IconButton(
-                                onClick = { exitSelection() },
+            // Compact header directly under the unified top navigation bar:
+            // no redundant "Library" title — just quick actions + scrollable category chips.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(40.dp)
+                        .padding(horizontal = 2.dp)
+                ) {
+                    if (selectionMode) {
+                        IconButton(
+                            onClick = { exitSelection() },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("selection_close")
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Cancel")
+                        }
+                        Text(
+                            text = "${selectedIds.size} selected",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                viewModel.removeFromLibrary(selectedIds.toList())
+                                exitSelection()
+                            },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("remove_selected_button")
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Remove from library")
+                        }
+                    } else {
+                        if (showSearchField) {
+                            GlassSearchBar(
+                                value = searchQuery,
+                                onValueChange = { viewModel.setLibrarySearchQuery(it) },
+                                placeholder = "Search library...",
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("selection_close")
-                            ) {
-                                Icon(Icons.Default.Close, contentDescription = "Cancel")
-                            }
-                            Text(
-                                text = "${selectedIds.size} selected",
-                                fontWeight = FontWeight.Bold,
-                                style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
+                                    .weight(1f)
+                                    .testTag("library_search_input")
                             )
-                            IconButton(
-                                onClick = {
-                                    viewModel.removeFromLibrary(selectedIds.toList())
-                                    exitSelection()
-                                },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("remove_selected_button")
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = "Remove from library")
-                            }
                         } else {
-                            if (showSearchField) {
-                                GlassSearchBar(
-                                    value = searchQuery,
-                                    onValueChange = { viewModel.setLibrarySearchQuery(it) },
-                                    placeholder = "Search library...",
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("library_search_input")
-                                )
-                            } else {
-                                ProTitle(text = "Library", modifier = Modifier.weight(1f).testTag("library_title"))
-                                ProCountBadge(count = mangaList.size)
-                            }
-                            IconButton(
-                                onClick = { showSearchField = !showSearchField },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("search_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (showSearchField) Icons.Default.Clear else Icons.Default.Search,
-                                    contentDescription = "Search"
-                                )
-                            }
-                            IconButton(
-                                onClick = { isGridView = !isGridView },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("view_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (isGridView) Icons.Default.ViewList else Icons.Default.GridView,
-                                    contentDescription = "Toggle Layout"
-                                )
-                            }
-                            IconButton(
-                                onClick = { showClearLibraryConfirm = true },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("clear_library_button")
-                            ) {
-                                Icon(Icons.Default.Delete, contentDescription = "Clear library")
-                            }
+                            ProCountBadge(count = mangaList.size)
+                            Spacer(Modifier.weight(1f))
+                        }
+                        IconButton(
+                            onClick = { showSearchField = !showSearchField },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("search_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (showSearchField) Icons.Default.Clear else Icons.Default.Search,
+                                contentDescription = "Search"
+                            )
+                        }
+                        IconButton(
+                            onClick = { isGridView = !isGridView },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("view_toggle_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isGridView) Icons.Default.ViewList else Icons.Default.GridView,
+                                contentDescription = "Toggle Layout"
+                            )
+                        }
+                        IconButton(
+                            onClick = { showClearLibraryConfirm = true },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .testTag("clear_library_button")
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Clear library")
                         }
                     }
+                }
 
-                    if (!selectionMode) {
-                        // Full-width category chips row — several fit at once, the rest scroll.
-                        LazyRow(
-                            state = chipRowState,
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                if (!selectionMode) {
+                    // Full-width category chips row — several fit at once, the rest scroll.
+                    LazyRow(
+                        state = chipRowState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                             item {
                                 FilterChip(
                                     selected = selectedCategory == "All",
@@ -388,28 +392,8 @@ fun LibraryScreen(
                                         .testTag("add_category_chip")
                                 )
                             }
-                        }
                     }
                 }
-            }
-        },
-        floatingActionButton = {
-            if (!selectionMode) {
-                FloatingActionButton(
-                    onClick = onNavigateToBrowse,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.White,
-                modifier = Modifier.testTag("browse_fab")
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Manga")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Explore", fontWeight = FontWeight.Bold)
-                }
-            }
             }
         },
         modifier = modifier.fillMaxSize()

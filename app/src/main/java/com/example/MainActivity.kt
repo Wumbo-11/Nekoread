@@ -20,16 +20,37 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.example.ui.components.FloatingTopAppBar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -407,25 +428,31 @@ private const val TAG_SEARCH_PATTERN = "tag_search?sourceId={sourceId}&tag={tag}
 private const val GLOBAL_TAG_SEARCH_ROUTE = "global_tag_search"
 private const val GLOBAL_TAG_SEARCH_PATTERN = "global_tag_search?tag={tag}"
 
+private data class TopNavItem(
+    val id: String,
+    val label: String,
+    val icon: ImageVector,
+    val route: String,
+    val browseTab: Int? = null,
+    val badgeCount: Int = 0
+)
+
 @Composable
 fun MainAppScreen(viewModel: MainViewModel) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val bottomNavScreens = listOf(
-        Screen.Library,
-        Screen.UpdatesHistory,
-        Screen.Browse,
-        Screen.Settings
+    var selectedBrowseTab by rememberSaveable { mutableIntStateOf(0) }
+
+    val mainTabRoutes = setOf(
+        Screen.Library.route,
+        Screen.UpdatesHistory.route,
+        Screen.Browse.route,
+        Screen.Settings.route
     )
 
-    // The pushed tag-search screens keep the bottom nav pill visible (they're a Browse deep-dive),
-    // so the user can still jump to Library/History/Settings from them. Note: a destination's route
-    // is the full pattern (with its argument placeholders), so match on the patterns here.
-    val tagSearchRoutePatterns = setOf(TAG_SEARCH_PATTERN, GLOBAL_TAG_SEARCH_PATTERN)
-    val showBottomBar =
-        currentRoute in bottomNavScreens.map { it.route } || currentRoute in tagSearchRoutePatterns
+    val showTopNavBar = currentRoute in mainTabRoutes
 
     // The reader is a true fullscreen experience (like Tadami): page content draws behind the
     // system bars, with the reader's own chrome handling the safe-area insets.
@@ -440,58 +467,128 @@ fun MainAppScreen(viewModel: MainViewModel) {
 
     val libraryManga by viewModel.libraryManga.collectAsStateWithLifecycle()
     val historyManga by viewModel.readingHistory.collectAsStateWithLifecycle()
+    val extensions by viewModel.extensions.collectAsStateWithLifecycle()
+    val pendingExtensionUpdates = remember(extensions) {
+        extensions.count { ext ->
+            if (!ext.isInstalled) false
+            else {
+                val installed = ext.installedVersionCode?.toLongOrNull()
+                val available = ext.versionCode.toLongOrNull()
+                installed != null && available != null && available > installed
+            }
+        }
+    }
     val context = LocalContext.current
     val updateInfo by MainActivity.updateDialog.collectAsStateWithLifecycle()
+
+    val topNavItems = remember(pendingExtensionUpdates) {
+        listOf(
+            TopNavItem("library", "Library", Icons.Default.CollectionsBookmark, Screen.Library.route),
+            TopNavItem("sources", "Sources", Icons.Default.Public, Screen.Browse.route, browseTab = 0),
+            TopNavItem("global", "Global", Icons.Default.Language, Screen.Browse.route, browseTab = 1),
+            TopNavItem("catalog", "Catalog", Icons.Default.GridView, Screen.Browse.route, browseTab = 2),
+            TopNavItem("extensions", "Extensions", Icons.Default.Extension, Screen.Browse.route, browseTab = 3, badgeCount = pendingExtensionUpdates),
+            TopNavItem("repos", "Repos", Icons.Default.Storage, Screen.Browse.route, browseTab = 4),
+            TopNavItem("history", "History", Icons.Default.History, Screen.UpdatesHistory.route),
+            TopNavItem("settings", "Settings", Icons.Default.Settings, Screen.Settings.route),
+        )
+    }
+
+    val activeTopIndex = remember(currentRoute, selectedBrowseTab, topNavItems) {
+        topNavItems.indexOfFirst { item ->
+            if (item.route == Screen.Browse.route) {
+                currentRoute == Screen.Browse.route && item.browseTab == selectedBrowseTab
+            } else {
+                currentRoute == item.route
+            }
+        }.coerceAtLeast(0)
+    }
+
+    val topNavListState = rememberLazyListState()
+    LaunchedEffect(activeTopIndex) {
+        val visible = topNavListState.layoutInfo.visibleItemsInfo.map { it.index }
+        val first = visible.minOrNull()
+        val last = visible.maxOrNull()
+        if (first != null && last != null) {
+            when {
+                activeTopIndex < first -> topNavListState.animateScrollToItem(activeTopIndex)
+                activeTopIndex > last -> topNavListState.animateScrollToItem((activeTopIndex - (last - first)).coerceAtLeast(0))
+            }
+        }
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
         contentWindowInsets = if (isReader) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
-        bottomBar = {
-            if (showBottomBar) {
-                // Compact floating icon bar (wrap-content, centered): the selected tab gets a circular
-                // accent highlight that follows the app theme.
+        topBar = {
+            if (showTopNavBar) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .testTag("bottom_nav_container"),
-                    contentAlignment = Alignment.Center
+                        .statusBarsPadding()
+                        .padding(top = 4.dp, bottom = 4.dp)
+                        .testTag("top_unified_nav_container")
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, GlassCardBorder),
-                        shadowElevation = 10.dp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("bottom_nav")
-                    ) {
-                        Row(
+                    FloatingTopAppBar {
+                        LazyRow(
+                            state = topNavListState,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
+                                .testTag("top_unified_nav"),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            bottomNavScreens.forEach { screen ->
-                                val sel = currentRoute == screen.route ||
-                                    (screen == Screen.Browse && currentRoute in tagSearchRoutePatterns)
-                                Box(
+                            itemsIndexed(topNavItems, key = { _, it -> it.id }) { idx, item ->
+                                val selected = idx == activeTopIndex
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
                                     modifier = Modifier
-                                        .size(50.dp)
-                                        .clip(androidx.compose.foundation.shape.CircleShape)
-                                        .background(if (sel) MaterialTheme.colorScheme.primary else Color.Transparent)
-                                        .clickable { navController.navigateToTab(screen.route) }
-                                        .testTag("nav_item_${screen.route}"),
-                                    contentAlignment = Alignment.Center
+                                        .height(38.dp)
+                                        .clip(RoundedCornerShape(19.dp))
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                        )
+                                        .clickable {
+                                            item.browseTab?.let { selectedBrowseTab = it }
+                                            navController.navigateToTab(item.route)
+                                        }
+                                        .padding(horizontal = 12.dp)
+                                        .testTag("nav_item_${item.id}")
                                 ) {
-                                    CompositionLocalProvider(
-                                        LocalContentColor provides (
-                                            if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                                    Icon(
+                                        imageVector = item.icon,
+                                        contentDescription = item.label,
+                                        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = item.label,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (item.badgeCount > 0) {
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(if (selected) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.primary)
+                                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = item.badgeCount.toString(),
+                                                color = Color.White,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
                                             )
-                                    ) {
-                                        screen.icon()
+                                        }
                                     }
                                 }
                             }
@@ -518,6 +615,7 @@ fun MainAppScreen(viewModel: MainViewModel) {
                         navController.navigate("reader/$mangaId/$chapterId")
                     },
                     onNavigateToBrowse = {
+                        selectedBrowseTab = 3 // Extensions
                         navController.navigateToTab(Screen.Browse.route)
                     }
                 )
@@ -543,7 +641,9 @@ fun MainAppScreen(viewModel: MainViewModel) {
                     viewModel = viewModel,
                     onMangaClick = { mangaId ->
                         navController.navigate("manga_detail/$mangaId")
-                    }
+                    },
+                    externalTabIndex = selectedBrowseTab,
+                    onExternalTabChange = { selectedBrowseTab = it }
                 )
             }
 

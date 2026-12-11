@@ -60,9 +60,15 @@ class TachiyomiHttpSourceAdapter(
 
     private fun mangaUrl(fullMangaId: String): String = unb64(fullMangaId.substringAfter(":"))
 
-    private fun sm(url: String): SManga = SManga.create().apply { this.url = url }
+    private fun sm(url: String, title: String = ""): SManga = SManga.create().apply {
+        this.url = url
+        this.title = title
+    }
 
-    private fun ch(url: String): SChapter = SChapter.create().apply { this.url = url }
+    private fun ch(url: String, name: String = ""): SChapter = SChapter.create().apply {
+        this.url = url
+        this.name = name
+    }
 
     private fun SManga.toManga(): MangaEntity = MangaEntity(
         id = idOf(url),
@@ -177,6 +183,19 @@ class TachiyomiHttpSourceAdapter(
             .mangas
             .map { it.toManga() }
     }
+
+    override suspend fun getDetailsAndChapters(fullMangaId: String): Pair<MangaEntity, List<ChapterEntity>> =
+        withContext(Dispatchers.IO) {
+            val rawUrl = mangaUrl(fullMangaId)
+            val update = withMangaLock(rawUrl) {
+                loading("details+chapters") {
+                    ext.getMangaUpdate(sm(rawUrl), emptyList(), fetchDetails = true, fetchChapters = true)
+                }
+            }
+            val manga = update.manga.toManga()
+            val chapters = update.chapters.map { ch -> ch.toChapter(fullMangaId) }
+            manga to chapters
+        }
 
     override suspend fun getDetails(fullMangaId: String): MangaEntity = withContext(Dispatchers.IO) {
         val rawUrl = mangaUrl(fullMangaId)
