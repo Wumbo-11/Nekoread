@@ -319,111 +319,18 @@ fun LibraryScreen(
                         }
                     }
                 }
-
-                if (!selectionMode) {
-                    // Full-width category chips row — several fit at once, the rest scroll.
-                    LazyRow(
-                        state = chipRowState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 4.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                            item {
-                                FilterChip(
-                                    selected = selectedCategory == "All",
-                                    onClick = { goToLibraryPage(0) },
-                                    label = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Default.GridView, null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("All")
-                                        }
-                                    },
-                                    border = null,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .height(30.dp)
-                                        .testTag("category_all")
-                                )
-                            }
-
-                            items(categories) { category: CategoryEntity ->
-                                val catIcon = when (category.name.lowercase()) {
-                                    "reading" -> Icons.Default.MenuBook
-                                    "favorites", "favourite", "favourites" -> Icons.Default.Favorite
-                                    "manhwa", "manhua", "manga" -> Icons.Default.Layers
-                                    else -> Icons.Default.MenuBook
-                                }
-                                FilterChip(
-                                    selected = selectedCategory == category.name,
-                                    onClick = { goToLibraryPage(libraryPages.indexOf(category.name)) },
-                                    label = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(catIcon, null, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text(category.name)
-                                        }
-                                    },
-                                    border = null,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = Color.White
-                                    ),
-                                    modifier = Modifier
-                                        .height(30.dp)
-                                        .testTag("category_${category.name}")
-                                )
-                            }
-
-                            item {
-                                FilterChip(
-                                    selected = false,
-                                    onClick = { showAddCategoryDialog = true },
-                                    label = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(
-                                                imageVector = Icons.Default.Add,
-                                                contentDescription = "Add Category",
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("New")
-                                        }
-                                    },
-                                    border = null,
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier
-                                        .height(30.dp)
-                                        .testTag("add_category_chip")
-                                )
-                            }
-                    }
-                }
             }
         },
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
-        // Swipeable category pages: every page renders the same list content (the list
-        // itself follows the selected category), so a swipe both animates and switches.
-        HorizontalPager(
-            state = libraryPager,
+        LaunchedEffect(Unit) {
+            if (selectedCategory != "All") viewModel.setSelectedCategory("All")
+        }
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            key = { it }
-        ) { _ ->
+                .padding(innerPadding)
+        ) {
                 if (mangaList.isEmpty()) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(20.dp),

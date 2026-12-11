@@ -99,7 +99,7 @@ fun ProSubtitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun ProCountBadge(count: Int, modifier: Modifier = Modifier) {
   Box(modifier = modifier.clip(CircleShape).background(proPrimary()).padding(horizontal = 8.dp, vertical = 2.dp), contentAlignment = Alignment.Center) {
-    Text(text = "$count", style = MaterialTheme.typography.labelSmall.copy(color = Color.White, fontWeight = FontWeight.Bold))
+    Text(text = "$count", style = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold))
   }
 }
 
@@ -113,10 +113,10 @@ fun ProModeChip(label: String, icon: ImageVector?, selected: Boolean, onClick: (
     Box(modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
-          Icon(icon, null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+          Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
           Spacer(Modifier.width(5.dp))
         }
-        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
       }
     }
   }
@@ -139,7 +139,7 @@ fun ProGenreRow(genres: List<String>, selected: String, onSelect: (String) -> Un
       val sel = g == selected
       Surface(shape = RoundedCornerShape(16.dp), color = if (sel) proPrimary() else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.height(30.dp)) {
         Box(Modifier.clickable { onSelect(g) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-          Text(g, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal), color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(g, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal), color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
     }
@@ -184,10 +184,10 @@ fun ProSegmented(options: List<Pair<String, ImageVector?>>, selected: Int, onSel
         Box(Modifier.weight(1f).background(if (sel) proButtonGradient() else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)), RoundedCornerShape(20.dp)).clickable { onSelect(i) }.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-              Icon(icon, null, tint = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+              Icon(icon, null, tint = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
               Spacer(Modifier.width(6.dp))
             }
-            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
       }
@@ -299,10 +299,10 @@ fun ProPrimaryButton(label: String, icon: ImageVector?, onClick: () -> Unit, mod
   Box(modifier.background(proButtonGradient(), RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       if (icon != null) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
       }
-      Text(label, style = MaterialTheme.typography.labelLarge.copy(color = Color.White, fontWeight = FontWeight.Bold))
+      Text(label, style = MaterialTheme.typography.labelLarge.copy(color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold))
     }
   }
 }
@@ -351,7 +351,7 @@ fun ProLangBadge(text: String, modifier: Modifier = Modifier) {
 fun ProGridIconButton(icon: ImageVector, desc: String, onClick: () -> Unit, active: Boolean = false, modifier: Modifier = Modifier) {
   Surface(shape = CircleShape, color = if (active) proPrimary() else MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.size(40.dp)) {
     Box(Modifier.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-      Icon(icon, desc, tint = if (active) Color.White else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp))
+      Icon(icon, desc, tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp))
     }
   }
 }

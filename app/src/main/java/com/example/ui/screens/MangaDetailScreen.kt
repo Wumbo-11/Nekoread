@@ -269,11 +269,16 @@ fun MangaDetailScreen(
             )
         },
         floatingActionButton = {
-            if (firstUnreadChapter != null) {
+            val resumeChapter = remember(manga.lastReadChapterId, chapters, firstUnreadChapter) {
+                val lastId = manga.lastReadChapterId
+                (if (!lastId.isNullOrBlank()) chapters.firstOrNull { it.id == lastId } else null)
+                    ?: firstUnreadChapter
+            }
+            if (resumeChapter != null) {
                 FloatingActionButton(
-                    onClick = { onChapterClick(firstUnreadChapter.id) },
-                    containerColor = NekoVioletPrimary,
-                    contentColor = Color.White,
+                    onClick = { onChapterClick(resumeChapter.id) },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.testTag("resume_reading_fab")
                 ) {
                     Row(
@@ -283,10 +288,10 @@ fun MangaDetailScreen(
                         Icon(Icons.Default.PlayArrow, contentDescription = "Start Reading")
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (manga.lastReadChapterName != null) {
+                            text = if (!manga.lastReadChapterId.isNullOrBlank() && manga.lastReadChapterName != null) {
                                 "Resume ${manga.lastReadChapterName}"
                             } else {
-                                val n = firstUnreadChapter?.chapterNumber ?: 0f
+                                val n = resumeChapter.chapterNumber
                                 if (n > 0f) "Read Ch. ${n.toInt()}" else "Read First Chapter"
                             },
                             fontWeight = FontWeight.Bold

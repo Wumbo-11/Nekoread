@@ -75,7 +75,8 @@ enum class AppAccent(
     ORANGE("Orange", Color(0xFFF97316), Color(0xFF7C2D12), Color(0xFFEA580C), Color(0xFFFBBF24), Color(0xFFFB923C)),
     PINK("Pink", Color(0xFFEC4899), Color(0xFF831843), Color(0xFFDB2777), Color(0xFFF472B6), Color(0xFFF9A8D4)),
     TEAL("Teal", Color(0xFF14B8A6), Color(0xFF134E4A), Color(0xFF0D9488), Color(0xFF2DD4BF), Color(0xFF5EEAD4)),
-    GOLD("Gold", Color(0xFFFFB300), Color(0xFF78350F), Color(0xFFF59E0B), Color(0xFFFBBF24), Color(0xFFFDE68A));
+    GOLD("Gold", Color(0xFFFFB300), Color(0xFF78350F), Color(0xFFF59E0B), Color(0xFFFBBF24), Color(0xFFFDE68A)),
+    MONOCHROME("B&W", Color(0xFFFFFFFF), Color(0xFF1F1F1F), Color(0xFFFFFFFF), Color(0xFFE0E0E0), Color(0xFFFFFFFF));
     // Stable shared instances (computed once per accent): handing a fresh Brush to every card
     // on every composition invalidated draw caches while scrolling.
     val buttonGradient: Brush by lazy { Brush.horizontalGradient(listOf(gradientStart, gradientEnd)) }

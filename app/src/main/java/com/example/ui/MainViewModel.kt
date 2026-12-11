@@ -94,6 +94,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _hiddenNavTabs = MutableStateFlow<Set<String>>(emptySet())
     val hiddenNavTabs: StateFlow<Set<String>> = _hiddenNavTabs.asStateFlow()
 
+    private val _hiddenReaderButtons = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenReaderButtons: StateFlow<Set<String>> = _hiddenReaderButtons.asStateFlow()
+
     // Photoshop-style real-time reader color sliders (GPU ColorMatrix, zero lag)
     private val _readerBrightness = MutableStateFlow(0)
     val readerBrightness: StateFlow<Int> = _readerBrightness.asStateFlow()
@@ -241,6 +244,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _appAccent.value = runCatching { AppAccent.valueOf(prefs.getString("app_accent", AppAccent.VIOLET.name)!!) }.getOrDefault(AppAccent.VIOLET)
         _amoledMode.value = prefs.getBoolean("amoled_mode", false)
         _hiddenNavTabs.value = prefs.getStringSet("hidden_nav_tabs", emptySet())?.toSet() ?: emptySet()
+        _hiddenReaderButtons.value = prefs.getStringSet("hidden_reader_buttons", emptySet())?.toSet() ?: emptySet()
         _readerBrightness.value = prefs.getInt("reader_ps_brightness", 0).coerceIn(-100, 100)
         _readerContrast.value = prefs.getInt("reader_ps_contrast", 0).coerceIn(-100, 100)
         _readerSaturation.value = prefs.getInt("reader_ps_saturation", 0).coerceIn(-100, 100)
@@ -633,6 +637,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val updated = if (visible) _hiddenNavTabs.value - tabId else _hiddenNavTabs.value + tabId
         _hiddenNavTabs.value = updated
         prefs.edit().putStringSet("hidden_nav_tabs", updated).apply()
+    }
+
+    fun setReaderButtonVisible(buttonId: String, visible: Boolean) {
+        val updated = if (visible) _hiddenReaderButtons.value - buttonId else _hiddenReaderButtons.value + buttonId
+        _hiddenReaderButtons.value = updated
+        prefs.edit().putStringSet("hidden_reader_buttons", updated).apply()
     }
 
     fun setReaderBrightness(value: Int) {

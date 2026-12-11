@@ -87,10 +87,10 @@ jobs:
             echo "::warning::No SIGNING_KEY secret configured — using a throwaway debug key."
           fi
 
-      - name: Build debug APK
+      - name: Build release APK (smooth 60-120fps, non-debuggable)
         run: |
           set +e
-          ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --info --stacktrace > gradle-build.log 2>&1
+          ./gradlew :app:assembleRelease --no-daemon --no-configuration-cache --info --stacktrace > gradle-build.log 2>&1
           EXIT=$?
           set -e
           echo "=== compose/compiler classpath ==="
@@ -113,8 +113,8 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Nekoread-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Nekoread-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
       - name: Push result to the build branch

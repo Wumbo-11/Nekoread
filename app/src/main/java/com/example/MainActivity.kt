@@ -219,6 +219,17 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
+        // Request the highest supported refresh rate (60–120Hz) for buttery-smooth scrolling.
+        runCatching {
+            val disp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+            val bestMode = disp?.supportedModes?.maxByOrNull { it.refreshRate }
+            if (bestMode != null) {
+                window.attributes = window.attributes.apply {
+                    preferredDisplayModeId = bestMode.modeId
+                }
+            }
+        }
+
         // Whole-app scroll-jank diagnostics (see AppDiagnostics): installs the app-wide frame and
         // main-thread probes and opens its own log file. The reader keeps its specialised tracker;
         // this one skips the reader route so the two never double-log.
@@ -538,13 +549,13 @@ fun MainAppScreen(viewModel: MainViewModel) {
                                     Icon(
                                         imageVector = item.icon,
                                         contentDescription = item.label,
-                                        tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = item.label,
-                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 12.sp,
                                         maxLines = 1,
@@ -555,13 +566,13 @@ fun MainAppScreen(viewModel: MainViewModel) {
                                         Box(
                                             modifier = Modifier
                                                 .clip(CircleShape)
-                                                .background(if (selected) Color.White.copy(alpha = 0.25f) else MaterialTheme.colorScheme.primary)
+                                                .background(if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary)
                                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = item.badgeCount.toString(),
-                                                color = Color.White,
+                                                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimary,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold
                                             )

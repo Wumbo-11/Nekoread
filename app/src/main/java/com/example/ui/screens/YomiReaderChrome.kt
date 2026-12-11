@@ -225,6 +225,8 @@ fun YomiReaderChrome(
     colorAdjust: ReaderColorAdjust = ReaderColorAdjust(),
     onColorAdjustChange: (ReaderColorAdjust) -> Unit = {},
     onResetColorAdjust: () -> Unit = {},
+    hiddenReaderButtons: Set<String> = emptySet(),
+    onToggleReaderButton: (String, Boolean) -> Unit = { _, _ -> },
     readerBg: ReaderBg,
     onSelectReaderBg: (ReaderBg) -> Unit,
     showPageNumber: Boolean,
@@ -316,7 +318,11 @@ fun YomiReaderChrome(
                         showPageNumber = showPageNumber,
                     )
                     BottomReaderBar(
-                        showReadingModeButton = showReadingMode,
+                        showReadingModeButton = showReadingMode && "mode" !in hiddenReaderButtons,
+                        showOrientationButton = "rotate" !in hiddenReaderButtons,
+                        showCropButton = "crop" !in hiddenReaderButtons,
+                        showChaptersButton = "chapters" !in hiddenReaderButtons,
+                        showEnhanceButton = "enhance" !in hiddenReaderButtons,
                         onClickReadingMode = { showModeDialog = true },
                         onClickOrientation = { showOrientationDialog = true },
                         cropEnabled = activeCrop,
@@ -406,6 +412,8 @@ fun YomiReaderChrome(
                 colorAdjust = colorAdjust,
                 onColorAdjustChange = onColorAdjustChange,
                 onResetColorAdjust = onResetColorAdjust,
+                hiddenReaderButtons = hiddenReaderButtons,
+                onToggleReaderButton = onToggleReaderButton,
                 autoScroll = autoScroll,
                 autoScrollSpeedDp = autoScrollSpeedDp,
                 onToggleAutoScroll = onToggleAutoScroll,
@@ -462,9 +470,8 @@ private fun TopReaderBar(
     onToggleExpand: () -> Unit,
 ) {
     Surface(
-        color = ChromeBarColor,
+        color = Color.Transparent,
         contentColor = OnDark,
-        shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
     ) {
         Column(
             modifier = Modifier
@@ -653,8 +660,8 @@ private fun ChapterNavigatorPill(
     val curPage = currentPage()
     val pageCount = totalPages().coerceAtLeast(1)
     val buttonColors = IconButtonDefaults.filledIconButtonColors(
-        containerColor = ChromeBarColor,
-        disabledContainerColor = ChromeBarColor,
+        containerColor = Color.Transparent,
+        disabledContainerColor = Color.Transparent,
         contentColor = OnDark,
         disabledContentColor = Muted,
     )
@@ -677,7 +684,7 @@ private fun ChapterNavigatorPill(
             modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(26.dp))
-                .background(ChromeBarColor)
+                .background(Color.Transparent)
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -729,6 +736,10 @@ private fun ChapterNavigatorPill(
 @Composable
 private fun BottomReaderBar(
     showReadingModeButton: Boolean,
+    showOrientationButton: Boolean,
+    showCropButton: Boolean,
+    showChaptersButton: Boolean,
+    showEnhanceButton: Boolean,
     onClickReadingMode: () -> Unit,
     onClickOrientation: () -> Unit,
     cropEnabled: Boolean,
@@ -741,10 +752,7 @@ private fun BottomReaderBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                color = ChromeBarColor,
-                shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
-            )
+            .background(color = Color.Transparent)
             .padding(8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
@@ -754,25 +762,33 @@ private fun BottomReaderBar(
                 Icon(Icons.Outlined.ViewComfy, contentDescription = "Reading mode", tint = OnDark)
             }
         }
-        IconButton(onClick = onClickOrientation) {
-            Icon(Icons.Outlined.ScreenRotation, contentDescription = "Orientation", tint = OnDark)
+        if (showOrientationButton) {
+            IconButton(onClick = onClickOrientation) {
+                Icon(Icons.Outlined.ScreenRotation, contentDescription = "Orientation", tint = OnDark)
+            }
         }
-        IconButton(onClick = onClickCropBorder) {
-            Icon(
-                Icons.Outlined.Crop,
-                contentDescription = "Crop borders",
-                tint = if (cropEnabled) Accent else OnDark,
-            )
+        if (showCropButton) {
+            IconButton(onClick = onClickCropBorder) {
+                Icon(
+                    Icons.Outlined.Crop,
+                    contentDescription = "Crop borders",
+                    tint = if (cropEnabled) Accent else OnDark,
+                )
+            }
         }
-        IconButton(onClick = onClickChapterList) {
-            Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "Chapter list", tint = OnDark)
+        if (showChaptersButton) {
+            IconButton(onClick = onClickChapterList) {
+                Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "Chapter list", tint = OnDark)
+            }
         }
-        IconButton(onClick = onClickEnhance) {
-            Icon(
-                Icons.Default.AutoAwesome,
-                contentDescription = "Enhance image",
-                tint = if (enhanceEnabled) Accent else OnDark,
-            )
+        if (showEnhanceButton) {
+            IconButton(onClick = onClickEnhance) {
+                Icon(
+                    Icons.Default.AutoAwesome,
+                    contentDescription = "Enhance image",
+                    tint = if (enhanceEnabled) Accent else OnDark,
+                )
+            }
         }
         IconButton(onClick = onClickSettings) {
             Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = OnDark)
@@ -797,6 +813,8 @@ private fun ReaderSettingsSheet(
     onToggleKeepScreenOn: () -> Unit,
     showReadingMode: Boolean,
     onToggleShowReadingMode: () -> Unit,
+    hiddenReaderButtons: Set<String>,
+    onToggleReaderButton: (String, Boolean) -> Unit,
     webtoonFade: Boolean,
     onToggleWebtoonFade: () -> Unit,
     readerQuality: Int,
@@ -856,6 +874,8 @@ private fun ReaderSettingsSheet(
     colorAdjust: ReaderColorAdjust,
     onColorAdjustChange: (ReaderColorAdjust) -> Unit,
     onResetColorAdjust: () -> Unit,
+    hiddenReaderButtons: Set<String>,
+    onToggleReaderButton: (String, Boolean) -> Unit,
     autoScroll: Boolean,
     autoScrollSpeedDp: Float,
     onToggleAutoScroll: () -> Unit,
@@ -949,6 +969,8 @@ private fun ReaderSettingsSheet(
                     onToggleKeepScreenOn = onToggleKeepScreenOn,
                     showReadingMode = showReadingMode,
                     onToggleShowReadingMode = onToggleShowReadingMode,
+                    hiddenReaderButtons = hiddenReaderButtons,
+                    onToggleReaderButton = onToggleReaderButton,
                     webtoonFade = webtoonFade,
                     onToggleWebtoonFade = onToggleWebtoonFade,
                     readerQuality = readerQuality,
@@ -1388,6 +1410,8 @@ private fun ColumnScope.SettingsGeneralTab(
     onToggleKeepScreenOn: () -> Unit,
     showReadingMode: Boolean,
     onToggleShowReadingMode: () -> Unit,
+    hiddenReaderButtons: Set<String>,
+    onToggleReaderButton: (String, Boolean) -> Unit,
     webtoonFade: Boolean,
     onToggleWebtoonFade: () -> Unit,
     readerQuality: Int,
@@ -1507,6 +1531,22 @@ private fun ColumnScope.SettingsGeneralTab(
             Text(
                 text = "${doubleTapAnimDuration}ms",
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, color = OnDark),
+            )
+        }
+    }
+    SectionCard("Reader bottom buttons") {
+        val btnOptions = listOf(
+            "mode" to "Reading mode icon",
+            "rotate" to "Rotation icon",
+            "crop" to "Crop borders icon",
+            "chapters" to "Chapters list icon",
+            "enhance" to "Enhance icon",
+        )
+        btnOptions.forEach { (id, label) ->
+            ToggleRow(
+                label = label,
+                checked = id !in hiddenReaderButtons,
+                onCheckedChange = { onToggleReaderButton(id, it) },
             )
         }
     }

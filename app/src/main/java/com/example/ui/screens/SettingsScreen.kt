@@ -236,25 +236,6 @@ fun SettingsScreen(
 
             item {
                 ProSettingsSection(
-                    icon = Icons.Default.Folder,
-                    title = "Library",
-                    subtitle = "Organize and manage your library",
-                    expanded = libraryExpanded,
-                    onToggle = { libraryExpanded = !libraryExpanded },
-                    content = {
-                    ProSettingRow(
-                        icon = Icons.Default.Category,
-                        title = "Edit Categories",
-                        subtitle = "${categories.size} custom categories",
-                        trailing = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        onClick = { showCategoryModal = true }
-                    )
-                }
-                )
-            }
-
-            item {
-                ProSettingsSection(
                     icon = Icons.Default.Palette,
                     title = "Appearance",
                     subtitle = "App theme color",

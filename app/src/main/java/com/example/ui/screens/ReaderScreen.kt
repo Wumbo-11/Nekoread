@@ -262,6 +262,7 @@ fun ReaderScreen(
     val psExposure: Int by viewModel.readerExposure.collectAsStateWithLifecycle()
     val psWarmth: Int by viewModel.readerWarmth.collectAsStateWithLifecycle()
     val psHue: Int by viewModel.readerHue.collectAsStateWithLifecycle()
+    val hiddenReaderButtons: Set<String> by viewModel.hiddenReaderButtons.collectAsStateWithLifecycle()
     val colorAdjust = remember(psBrightness, psContrast, psSaturation, psExposure, psWarmth, psHue) {
         ReaderColorAdjust(
             brightness = psBrightness,
@@ -1513,6 +1514,8 @@ fun ReaderScreen(
                 if (adj.hue != psHue) viewModel.setReaderHue(adj.hue)
             },
             onResetColorAdjust = { viewModel.resetReaderColorSliders() },
+            hiddenReaderButtons = hiddenReaderButtons,
+            onToggleReaderButton = { id, visible -> viewModel.setReaderButtonVisible(id, visible) },
             readerBg = readerBg,
             onSelectReaderBg = { viewModel.setReaderBg(it) },
             showPageNumber = showPageNumber,
