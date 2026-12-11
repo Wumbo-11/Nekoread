@@ -119,6 +119,22 @@ private val Muted = Color(0xFF9AA0B4)
  * opens yomi-style Reading mode / General / Color settings sheets. The chrome is stateless: the
  * screen passes current values in and receives intents out.
  */
+/**
+ * Photoshop-style real-time color adjustments applied to manga pages via GPU ColorMatrix.
+ */
+data class ReaderColorAdjust(
+    val brightness: Int = 0, // -100..100
+    val contrast: Int = 0,   // -100..100
+    val saturation: Int = 0, // -100..100
+    val exposure: Int = 0,   // -100..100
+    val warmth: Int = 0,     // -100..100
+    val hue: Int = 0,        // -180..180
+) {
+    val isDefault: Boolean
+        get() = brightness == 0 && contrast == 0 && saturation == 0 &&
+            exposure == 0 && warmth == 0 && hue == 0
+}
+
 @Composable
 fun YomiReaderChrome(
     visible: Boolean,
@@ -206,6 +222,9 @@ fun YomiReaderChrome(
     onToggleInvertedColors: () -> Unit,
     imageEnhance: Boolean,
     onToggleImageEnhance: () -> Unit,
+    colorAdjust: ReaderColorAdjust = ReaderColorAdjust(),
+    onColorAdjustChange: (ReaderColorAdjust) -> Unit = {},
+    onResetColorAdjust: () -> Unit = {},
     readerBg: ReaderBg,
     onSelectReaderBg: (ReaderBg) -> Unit,
     showPageNumber: Boolean,
@@ -384,6 +403,9 @@ fun YomiReaderChrome(
                 onToggleGrayscale = onToggleGrayscale,
                 invertedColors = invertedColors,
                 onToggleInvertedColors = onToggleInvertedColors,
+                colorAdjust = colorAdjust,
+                onColorAdjustChange = onColorAdjustChange,
+                onResetColorAdjust = onResetColorAdjust,
                 autoScroll = autoScroll,
                 autoScrollSpeedDp = autoScrollSpeedDp,
                 onToggleAutoScroll = onToggleAutoScroll,
@@ -831,6 +853,9 @@ private fun ReaderSettingsSheet(
     onToggleGrayscale: () -> Unit,
     invertedColors: Boolean,
     onToggleInvertedColors: () -> Unit,
+    colorAdjust: ReaderColorAdjust,
+    onColorAdjustChange: (ReaderColorAdjust) -> Unit,
+    onResetColorAdjust: () -> Unit,
     autoScroll: Boolean,
     autoScrollSpeedDp: Float,
     onToggleAutoScroll: () -> Unit,
@@ -960,6 +985,9 @@ private fun ReaderSettingsSheet(
                     onToggleGrayscale = onToggleGrayscale,
                     invertedColors = invertedColors,
                     onToggleInvertedColors = onToggleInvertedColors,
+                    colorAdjust = colorAdjust,
+                    onColorAdjustChange = onColorAdjustChange,
+                    onResetColorAdjust = onResetColorAdjust,
                 )
             }
         }
@@ -1530,7 +1558,61 @@ private fun ColumnScope.SettingsColorTab(
     onToggleGrayscale: () -> Unit,
     invertedColors: Boolean,
     onToggleInvertedColors: () -> Unit,
+    colorAdjust: ReaderColorAdjust,
+    onColorAdjustChange: (ReaderColorAdjust) -> Unit,
+    onResetColorAdjust: () -> Unit,
 ) {
+    SectionCard("Color adjustments (Live)") {
+        AdjustSliderRow(
+            label = "Brightness",
+            value = colorAdjust.brightness,
+            range = -100f..100f,
+            onValueChange = { onColorAdjustChange(colorAdjust.copy(brightness = it)) },
+        )
+        AdjustSliderRow(
+            label = "Contrast",
+            value = colorAdjust.contrast,
+            range = -100f..100f,
+            onValueChange = { onColorAdjustChange(colorAdjust.copy(contrast = it)) },
+        )
+        AdjustSliderRow(
+            label = "Saturation",
+            value = colorAdjust.saturation,
+            range = -100f..100f,
+            onValueChange = { onColorAdjustChange(colorAdjust.copy(saturation = it)) },
+        )
+        AdjustSliderRow(
+            label = "Exposure",
+            value = colorAdjust.exposure,
+            range = -100f..100f,
+            onValueChange = { onColorAdjustChange(colorAdjust.copy(exposure = it)) },
+        )
+        AdjustSliderRow(
+            label = "Warmth",
+            value = colorAdjust.warmth,
+            range = -100f..100f,
+            onValueChange = { onColorAdjustChange(colorAdjust.copy(warmth = it)) },
+        )
+        AdjustSliderRow(
+            label = "Hue",
+            value = colorAdjust.hue,
+            range = -180f..180f,
+            suffix = "°",
+            onValueChange = { onColorAdjustChange(colorAdjust.copy(hue = it)) },
+        )
+        if (!colorAdjust.isDefault) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onResetColorAdjust) {
+                    Text("Reset color", color = Accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
     SectionCard("Reader background") {
         Row(
             modifier = Modifier.padding(start = 16.dp),
@@ -1641,6 +1723,46 @@ private fun ColumnScope.SettingsColorTab(
             subtitle = "Light becomes dark and vice versa",
             checked = invertedColors,
             onCheckedChange = { onToggleInvertedColors() },
+        )
+    }
+}
+
+@Composable
+private fun AdjustSliderRow(
+    label: String,
+    value: Int,
+    range: ClosedFloatingPointRange<Float>,
+    suffix: String = "",
+    onValueChange: (Int) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 2.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall.copy(color = OnDark, fontWeight = FontWeight.Medium),
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = (if (value > 0) "+$value" else "$value") + suffix,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    color = if (value == 0) Muted else Accent,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt()) },
+            valueRange = range,
+            colors = sliderAccentColors(),
+            modifier = Modifier.fillMaxWidth().height(30.dp),
         )
     }
 }

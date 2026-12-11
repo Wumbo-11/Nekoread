@@ -57,17 +57,16 @@ import com.example.ui.components.proPrimary
 fun GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(16.dp),
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = 0.dp,
     content: @Composable () -> Unit
 ) {
     Card(
         modifier = modifier.clip(shape),
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = GlassCard,
+            containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        border = BorderStroke(borderWidth, GlassCardBorder),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         content()
@@ -90,9 +89,8 @@ fun GlassSearchBar(
 ) {
     Surface(
         shape = RoundedCornerShape(height / 2),
-        color = GlassField,
+        color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, GlassCardBorder),
         modifier = modifier.height(height)
     ) {
         Row(
@@ -171,9 +169,8 @@ fun SlowLoadWarningCard(
         Surface(
             modifier = modifier,
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.95f),
-            border = BorderStroke(1.dp, GlassCardBorder),
-            shadowElevation = 8.dp
+            color = MaterialTheme.colorScheme.errorContainer,
+            shadowElevation = 0.dp
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

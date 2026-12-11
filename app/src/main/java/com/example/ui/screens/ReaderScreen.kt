@@ -256,16 +256,107 @@ fun ReaderScreen(
     val grayscale: Boolean by viewModel.grayscale.collectAsStateWithLifecycle()
     val invertedColors: Boolean by viewModel.invertedColors.collectAsStateWithLifecycle()
     val imageEnhance: Boolean by viewModel.imageEnhance.collectAsStateWithLifecycle()
+    val psBrightness: Int by viewModel.readerBrightness.collectAsStateWithLifecycle()
+    val psContrast: Int by viewModel.readerContrast.collectAsStateWithLifecycle()
+    val psSaturation: Int by viewModel.readerSaturation.collectAsStateWithLifecycle()
+    val psExposure: Int by viewModel.readerExposure.collectAsStateWithLifecycle()
+    val psWarmth: Int by viewModel.readerWarmth.collectAsStateWithLifecycle()
+    val psHue: Int by viewModel.readerHue.collectAsStateWithLifecycle()
+    val colorAdjust = remember(psBrightness, psContrast, psSaturation, psExposure, psWarmth, psHue) {
+        ReaderColorAdjust(
+            brightness = psBrightness,
+            contrast = psContrast,
+            saturation = psSaturation,
+            exposure = psExposure,
+            warmth = psWarmth,
+            hue = psHue,
+        )
+    }
 
-    // Grayscale / inverted-colors / enhance combined matrix. When
-    // grayscale is enabled the image is desaturated; inverted flips the colors; image enhance
-    // applies a subtle contrast + saturation boost so pages pop. All three are plain color
-    // matrices applied at draw time, so they work live in both modes without any re-decode or lag.
-    val grayInvMatrix = remember(grayscale, invertedColors, imageEnhance) {
-        if (!grayscale && !invertedColors && !imageEnhance) {
+    // Combined real-time GPU ColorMatrix: Photoshop-style sliders (Exposure, Brightness, Contrast,
+    // Saturation, Warmth, Hue) + Grayscale / Inverted / Enhance. Zero re-decode, zero lag, live on
+    // both Webtoon and Pager readers!
+    val grayInvMatrix = remember(grayscale, invertedColors, imageEnhance, colorAdjust) {
+        if (!grayscale && !invertedColors && !imageEnhance && colorAdjust.isDefault) {
             null
         } else {
             val m = android.graphics.ColorMatrix()
+            if (colorAdjust.exposure != 0) {
+                val e = Math.pow(2.0, colorAdjust.exposure / 100.0).toFloat()
+                val em = android.graphics.ColorMatrix()
+                em.setScale(e, e, e, 1f)
+                m.postConcat(em)
+            }
+            if (colorAdjust.brightness != 0) {
+                val b = colorAdjust.brightness * 1.6f
+                m.postConcat(
+                    android.graphics.ColorMatrix(
+                        floatArrayOf(
+                            1f, 0f, 0f, 0f, b,
+                            0f, 1f, 0f, 0f, b,
+                            0f, 0f, 1f, 0f, b,
+                            0f, 0f, 0f, 1f, 0f,
+                        ),
+                    ),
+                )
+            }
+            if (colorAdjust.contrast != 0) {
+                val c = (1f + colorAdjust.contrast / 100f).coerceIn(0.1f, 2.5f)
+                val t = 0.5f * (1f - c) * 255f
+                m.postConcat(
+                    android.graphics.ColorMatrix(
+                        floatArrayOf(
+                            c, 0f, 0f, 0f, t,
+                            0f, c, 0f, 0f, t,
+                            0f, 0f, c, 0f, t,
+                            0f, 0f, 0f, 1f, 0f,
+                        ),
+                    ),
+                )
+            }
+            if (colorAdjust.saturation != 0) {
+                val sat = android.graphics.ColorMatrix()
+                sat.setSaturation((1f + colorAdjust.saturation / 100f).coerceIn(0f, 2f))
+                m.postConcat(sat)
+            }
+            if (colorAdjust.warmth != 0) {
+                val w = colorAdjust.warmth / 100f
+                val wm = android.graphics.ColorMatrix()
+                wm.setScale(
+                    (1f + w * 0.25f).coerceIn(0.5f, 1.5f),
+                    (1f + w * 0.05f).coerceIn(0.8f, 1.2f),
+                    (1f - w * 0.25f).coerceIn(0.5f, 1.5f),
+                    1f,
+                )
+                m.postConcat(wm)
+            }
+            if (colorAdjust.hue != 0) {
+                val rad = Math.toRadians(colorAdjust.hue.toDouble())
+                val cosVal = Math.cos(rad).toFloat()
+                val sinVal = Math.sin(rad).toFloat()
+                val lumR = 0.213f
+                val lumG = 0.715f
+                val lumB = 0.072f
+                m.postConcat(
+                    android.graphics.ColorMatrix(
+                        floatArrayOf(
+                            lumR + cosVal * (1f - lumR) + sinVal * (-lumR),
+                            lumG + cosVal * (-lumG) + sinVal * (-lumG),
+                            lumB + cosVal * (-lumB) + sinVal * (1f - lumB),
+                            0f, 0f,
+                            lumR + cosVal * (-lumR) + sinVal * 0.143f,
+                            lumG + cosVal * (1f - lumG) + sinVal * 0.140f,
+                            lumB + cosVal * (-lumB) + sinVal * (-0.283f),
+                            0f, 0f,
+                            lumR + cosVal * (-lumR) + sinVal * (-(1f - lumR)),
+                            lumG + cosVal * (-lumG) + sinVal * lumG,
+                            lumB + cosVal * (1f - lumB) + sinVal * lumB,
+                            0f, 0f,
+                            0f, 0f, 0f, 1f, 0f,
+                        ),
+                    ),
+                )
+            }
             if (grayscale) m.setSaturation(0f)
             if (invertedColors) {
                 m.postConcat(
@@ -280,8 +371,6 @@ fun ReaderScreen(
                 )
             }
             if (imageEnhance) {
-                // Real-time "enhance": a gentle saturation + contrast boost. It's a color matrix
-                // (GPU-composited at draw time), never a re-decode, so scrolling stays smooth.
                 val sat = android.graphics.ColorMatrix()
                 sat.setSaturation(1.15f)
                 m.postConcat(sat)
@@ -1414,6 +1503,16 @@ fun ReaderScreen(
             onToggleInvertedColors = { viewModel.setInvertedColors(!invertedColors) },
             imageEnhance = imageEnhance,
             onToggleImageEnhance = { viewModel.setImageEnhance(!imageEnhance) },
+            colorAdjust = colorAdjust,
+            onColorAdjustChange = { adj ->
+                if (adj.brightness != psBrightness) viewModel.setReaderBrightness(adj.brightness)
+                if (adj.contrast != psContrast) viewModel.setReaderContrast(adj.contrast)
+                if (adj.saturation != psSaturation) viewModel.setReaderSaturation(adj.saturation)
+                if (adj.exposure != psExposure) viewModel.setReaderExposure(adj.exposure)
+                if (adj.warmth != psWarmth) viewModel.setReaderWarmth(adj.warmth)
+                if (adj.hue != psHue) viewModel.setReaderHue(adj.hue)
+            },
+            onResetColorAdjust = { viewModel.resetReaderColorSliders() },
             readerBg = readerBg,
             onSelectReaderBg = { viewModel.setReaderBg(it) },
             showPageNumber = showPageNumber,
@@ -1460,6 +1559,7 @@ fun ReaderScreen(
                 viewModel.setGrayscale(false)
                 viewModel.setInvertedColors(false)
                 viewModel.setImageEnhance(false)
+                viewModel.resetReaderColorSliders()
             },
             seriesOverrideEnabled = seriesOverrideEnabled[manga.id] == true,
             onToggleSeriesOverride = {

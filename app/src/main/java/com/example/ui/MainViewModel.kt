@@ -70,9 +70,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repository.dedupeRepos()
             // Bring installed extensions' sources back online (their APKs stay in app storage).
             repository.loadInstalledExtensions()
-            // Refresh every repo's catalog so new extension versions / new extensions show up
-            // automatically on app open (this is the app's auto-update check for extensions).
-            repository.refreshAllRepos()
+            // Lazy repo refresh (rate-limited) so startup stays fast and light.
+            refreshExtensionReposIfNeeded()
         }
     }
 
@@ -88,6 +87,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _appAccent = MutableStateFlow(AppAccent.VIOLET)
     val appAccent: StateFlow<AppAccent> = _appAccent.asStateFlow()
+
+    private val _amoledMode = MutableStateFlow(false)
+    val amoledMode: StateFlow<Boolean> = _amoledMode.asStateFlow()
+
+    private val _hiddenNavTabs = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenNavTabs: StateFlow<Set<String>> = _hiddenNavTabs.asStateFlow()
+
+    // Photoshop-style real-time reader color sliders (GPU ColorMatrix, zero lag)
+    private val _readerBrightness = MutableStateFlow(0)
+    val readerBrightness: StateFlow<Int> = _readerBrightness.asStateFlow()
+
+    private val _readerContrast = MutableStateFlow(0)
+    val readerContrast: StateFlow<Int> = _readerContrast.asStateFlow()
+
+    private val _readerSaturation = MutableStateFlow(0)
+    val readerSaturation: StateFlow<Int> = _readerSaturation.asStateFlow()
+
+    private val _readerExposure = MutableStateFlow(0)
+    val readerExposure: StateFlow<Int> = _readerExposure.asStateFlow()
+
+    private val _readerWarmth = MutableStateFlow(0)
+    val readerWarmth: StateFlow<Int> = _readerWarmth.asStateFlow()
+
+    private val _readerHue = MutableStateFlow(0)
+    val readerHue: StateFlow<Int> = _readerHue.asStateFlow()
 
     private val _readerFit = MutableStateFlow(ReaderFit.FIT_WIDTH)
     val readerFit: StateFlow<ReaderFit> = _readerFit.asStateFlow()
@@ -215,6 +239,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _readerBg.value = ReaderBg.valueOf(prefs.getString("reader_bg", ReaderBg.PURE_BLACK.name)!!)
         _showPageNumber.value = prefs.getBoolean("show_page_number", true)
         _appAccent.value = runCatching { AppAccent.valueOf(prefs.getString("app_accent", AppAccent.VIOLET.name)!!) }.getOrDefault(AppAccent.VIOLET)
+        _amoledMode.value = prefs.getBoolean("amoled_mode", false)
+        _hiddenNavTabs.value = prefs.getStringSet("hidden_nav_tabs", emptySet())?.toSet() ?: emptySet()
+        _readerBrightness.value = prefs.getInt("reader_ps_brightness", 0).coerceIn(-100, 100)
+        _readerContrast.value = prefs.getInt("reader_ps_contrast", 0).coerceIn(-100, 100)
+        _readerSaturation.value = prefs.getInt("reader_ps_saturation", 0).coerceIn(-100, 100)
+        _readerExposure.value = prefs.getInt("reader_ps_exposure", 0).coerceIn(-100, 100)
+        _readerWarmth.value = prefs.getInt("reader_ps_warmth", 0).coerceIn(-100, 100)
+        _readerHue.value = prefs.getInt("reader_ps_hue", 0).coerceIn(-180, 180)
         _cropBorders.value = prefs.getBoolean("reader_crop_borders", false)
         _doubleTapZoom.value = prefs.getBoolean("reader_double_tap_zoom", true)
         _tapToChangePages.value = prefs.getBoolean("reader_tap_change_pages", false)
@@ -589,6 +621,71 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAppAccent(accent: AppAccent) {
         _appAccent.value = accent
         prefs.edit().putString("app_accent", accent.name).apply()
+    }
+
+    fun setAmoledMode(enabled: Boolean) {
+        _amoledMode.value = enabled
+        prefs.edit().putBoolean("amoled_mode", enabled).apply()
+    }
+
+    fun setNavTabVisible(tabId: String, visible: Boolean) {
+        if (tabId == "settings") return // Always keep Settings accessible
+        val updated = if (visible) _hiddenNavTabs.value - tabId else _hiddenNavTabs.value + tabId
+        _hiddenNavTabs.value = updated
+        prefs.edit().putStringSet("hidden_nav_tabs", updated).apply()
+    }
+
+    fun setReaderBrightness(value: Int) {
+        val v = value.coerceIn(-100, 100)
+        _readerBrightness.value = v
+        prefs.edit().putInt("reader_ps_brightness", v).apply()
+    }
+
+    fun setReaderContrast(value: Int) {
+        val v = value.coerceIn(-100, 100)
+        _readerContrast.value = v
+        prefs.edit().putInt("reader_ps_contrast", v).apply()
+    }
+
+    fun setReaderSaturation(value: Int) {
+        val v = value.coerceIn(-100, 100)
+        _readerSaturation.value = v
+        prefs.edit().putInt("reader_ps_saturation", v).apply()
+    }
+
+    fun setReaderExposure(value: Int) {
+        val v = value.coerceIn(-100, 100)
+        _readerExposure.value = v
+        prefs.edit().putInt("reader_ps_exposure", v).apply()
+    }
+
+    fun setReaderWarmth(value: Int) {
+        val v = value.coerceIn(-100, 100)
+        _readerWarmth.value = v
+        prefs.edit().putInt("reader_ps_warmth", v).apply()
+    }
+
+    fun setReaderHue(value: Int) {
+        val v = value.coerceIn(-180, 180)
+        _readerHue.value = v
+        prefs.edit().putInt("reader_ps_hue", v).apply()
+    }
+
+    fun resetReaderColorSliders() {
+        _readerBrightness.value = 0
+        _readerContrast.value = 0
+        _readerSaturation.value = 0
+        _readerExposure.value = 0
+        _readerWarmth.value = 0
+        _readerHue.value = 0
+        prefs.edit()
+            .putInt("reader_ps_brightness", 0)
+            .putInt("reader_ps_contrast", 0)
+            .putInt("reader_ps_saturation", 0)
+            .putInt("reader_ps_exposure", 0)
+            .putInt("reader_ps_warmth", 0)
+            .putInt("reader_ps_hue", 0)
+            .apply()
     }
 
     fun setCropBorders(enabled: Boolean) {

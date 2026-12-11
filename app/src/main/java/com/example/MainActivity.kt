@@ -226,33 +226,15 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val appAccent by viewModel.appAccent.collectAsStateWithLifecycle()
-            NekoReadTheme(accent = appAccent) {
-                // Ambient gradient + glow spots behind the whole app: the translucent
-                // glass surfaces on top pick up these colors for the frosted look. The glows are
-                // drawn as radial gradients (NOT Modifier.blur) — blur on large root layers forces
-                // a per-frame software/GPU re-blur on many devices (API < 31 especially) and is the
-                // classic cause of whole-app scroll jank; a radial falloff looks identical and is
-                // free.
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AppDiagnostics.noteCompose("appRoot")
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(AppBackgroundBrush)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(380.dp)
-                            .offset(x = (-110).dp, y = (-80).dp)
-                            .background(GlowVioletBrush)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(440.dp)
-                            .align(Alignment.BottomEnd)
-                            .offset(x = 80.dp, y = 100.dp)
-                            .background(GlowCyanBrush)
-                    )
+            val amoledMode by viewModel.amoledMode.collectAsStateWithLifecycle()
+            NekoReadTheme(accent = appAccent, amoledMode = amoledMode) {
+                // Ultra-lightweight solid background (pure black in AMOLED mode, flat dark otherwise):
+                // zero radial-gradient shader overdraw for smooth scrolling on all devices.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                ) {
                     MainAppScreen(viewModel = viewModel)
 
                     // Whole-app scroll diagnostics, drawn above every screen except the reader
@@ -300,13 +282,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Background update check: one small GitHub API call (cached to ~once per 6 hours).
-        // If a newer release exists, post the system "update available" notification.
-        lifecycleScope.launch {
-            delay(2500) // let the app settle before touching the network
-            val update = AppUpdater.runCheck(this@MainActivity) ?: return@launch
-            maybeNotifyUpdate(update)
-        }
+        // Auto-update notifications disabled — app is linked to our own fork version.
     }
 
     /** Show the update notification, requesting the notification permission the first time. */
@@ -468,6 +444,7 @@ fun MainAppScreen(viewModel: MainViewModel) {
     val libraryManga by viewModel.libraryManga.collectAsStateWithLifecycle()
     val historyManga by viewModel.readingHistory.collectAsStateWithLifecycle()
     val extensions by viewModel.extensions.collectAsStateWithLifecycle()
+    val hiddenNavTabs by viewModel.hiddenNavTabs.collectAsStateWithLifecycle()
     val pendingExtensionUpdates = remember(extensions) {
         extensions.count { ext ->
             if (!ext.isInstalled) false
@@ -481,7 +458,7 @@ fun MainAppScreen(viewModel: MainViewModel) {
     val context = LocalContext.current
     val updateInfo by MainActivity.updateDialog.collectAsStateWithLifecycle()
 
-    val topNavItems = remember(pendingExtensionUpdates) {
+    val topNavItems = remember(pendingExtensionUpdates, hiddenNavTabs) {
         listOf(
             TopNavItem("library", "Library", Icons.Default.CollectionsBookmark, Screen.Library.route),
             TopNavItem("sources", "Sources", Icons.Default.Public, Screen.Browse.route, browseTab = 0),
@@ -491,7 +468,7 @@ fun MainAppScreen(viewModel: MainViewModel) {
             TopNavItem("repos", "Repos", Icons.Default.Storage, Screen.Browse.route, browseTab = 4),
             TopNavItem("history", "History", Icons.Default.History, Screen.UpdatesHistory.route),
             TopNavItem("settings", "Settings", Icons.Default.Settings, Screen.Settings.route),
-        )
+        ).filter { it.id == "settings" || it.id !in hiddenNavTabs }
     }
 
     val activeTopIndex = remember(currentRoute, selectedBrowseTab, topNavItems) {

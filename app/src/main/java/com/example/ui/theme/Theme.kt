@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
-private fun darkScheme(accent: AppAccent) = darkColorScheme(
+private fun darkScheme(accent: AppAccent, amoled: Boolean = false) = darkColorScheme(
     primary = accent.primary,
     onPrimary = Color.White,
     primaryContainer = accent.container,
@@ -25,14 +25,14 @@ private fun darkScheme(accent: AppAccent) = darkColorScheme(
     onSecondary = Color.Black,
     tertiary = SleekGoldBadge,
     onTertiary = Color.Black,
-    background = DarkBackground,
+    background = if (amoled) AmoledBackground else DarkBackground,
     onBackground = TextPrimaryDark,
-    surface = DarkSurface,
+    surface = if (amoled) AmoledSurface else DarkSurface,
     onSurface = TextPrimaryDark,
-    surfaceVariant = DarkSurfaceVariant,
+    surfaceVariant = if (amoled) AmoledSurfaceVariant else DarkSurfaceVariant,
     onSurfaceVariant = TextSecondaryDark,
-    outline = DarkBorder,
-    outlineVariant = DarkSurfaceHighlight,
+    outline = Color.Transparent,
+    outlineVariant = Color.Transparent,
     error = Color(0xFFFF6B6B),
     surfaceTint = Color.Transparent,
     scrim = GlassScrim
@@ -70,6 +70,7 @@ private val AppShapes = Shapes(
 @Composable
 fun NekoReadTheme(
     darkTheme: Boolean = true, // Default to sleek dark theme like Mihon
+    amoledMode: Boolean = false,
     dynamicColor: Boolean = false,
     accent: AppAccent = AppAccent.VIOLET,
     content: @Composable () -> Unit
@@ -79,7 +80,7 @@ fun NekoReadTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> darkScheme(accent)
+        darkTheme -> darkScheme(accent, amoled = amoledMode)
         else -> lightScheme(accent)
     }
 

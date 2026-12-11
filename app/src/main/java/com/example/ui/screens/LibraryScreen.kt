@@ -289,7 +289,8 @@ fun LibraryScreen(
                         ) {
                             Icon(
                                 imageVector = if (showSearchField) Icons.Default.Clear else Icons.Default.Search,
-                                contentDescription = "Search"
+                                contentDescription = "Search",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(
@@ -300,7 +301,8 @@ fun LibraryScreen(
                         ) {
                             Icon(
                                 imageVector = if (isGridView) Icons.Default.ViewList else Icons.Default.GridView,
-                                contentDescription = "Toggle Layout"
+                                contentDescription = "Toggle Layout",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         IconButton(
@@ -309,7 +311,11 @@ fun LibraryScreen(
                                 .size(38.dp)
                                 .testTag("clear_library_button")
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Clear library")
+                            Icon(
+                                Icons.Default.Delete,
+                                contentDescription = "Clear library",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -335,7 +341,10 @@ fun LibraryScreen(
                                             Text("All")
                                         }
                                     },
+                                    border = null,
                                     colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = Color.White
                                     ),
@@ -362,7 +371,10 @@ fun LibraryScreen(
                                             Text(category.name)
                                         }
                                     },
+                                    border = null,
                                     colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         selectedContainerColor = MaterialTheme.colorScheme.primary,
                                         selectedLabelColor = Color.White
                                     ),
@@ -387,6 +399,11 @@ fun LibraryScreen(
                                             Text("New")
                                         }
                                     },
+                                    border = null,
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
                                     modifier = Modifier
                                         .height(30.dp)
                                         .testTag("add_category_chip")

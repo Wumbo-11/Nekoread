@@ -3,12 +3,17 @@ package com.example.ui.theme
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// Dark Theme Colors - Sleek Dark Aesthetic
-val DarkBackground = Color(0xFF0D0F17)
-val DarkSurface = Color(0xE6161924)
-val DarkSurfaceVariant = Color(0xC4232A3C)
-val DarkSurfaceHighlight = Color(0xFF2A3147)
-val DarkBorder = Color(0xFF2E354F)
+// Dark Theme Colors - Ultra-Minimalist Flat Dark Aesthetic
+val DarkBackground = Color(0xFF0B0C10)
+val DarkSurface = Color(0xFF14161D)
+val DarkSurfaceVariant = Color(0xFF1D202A)
+val DarkSurfaceHighlight = Color(0xFF252936)
+val DarkBorder = Color.Transparent
+
+// Pure Black AMOLED Theme Colors
+val AmoledBackground = Color(0xFF000000)
+val AmoledSurface = Color(0xFF0A0A0D)
+val AmoledSurfaceVariant = Color(0xFF141418)
 
 // Light Theme Colors - Sleek Clean Aesthetic
 val LightBackground = Color(0xFFF7F9FF)
@@ -31,12 +36,12 @@ val NekoCoralAccent = SleekCoralAccent
 val NekoGoldBadge = SleekGoldBadge
 val NekoTealSuccess = SleekGreenSuccess
 
-// Glassmorphism palette (frosted-glass translucent surfaces + ambient glow)
-val GlassSurface = Color(0xE6161924)       // translucent app bars / nav bar
-val GlassCard = Color(0xB3222A3E)          // translucent cards
-val GlassCardBorder = Color(0x1AFFFFFF)    // hairline white border (10% alpha)
-val GlassField = Color(0x40222938)         // translucent input fields
-val GlassScrim = Color(0x66000000)         // dim scrim behind dialogs/HUD
+// Flat minimalist surface palette (opaque for zero overdraw lag, no white borders)
+val GlassSurface = Color(0xFF14161D)
+val GlassCard = Color(0xFF151720)
+val GlassCardBorder = Color.Transparent
+val GlassField = Color(0xFF1A1D27)
+val GlassScrim = Color(0x88000000)
 
 // Ambient background gradient (Tadami-style calm deep navy, so glass is visible but every
 // element stays readable — the old bright purple/teal blobs washed out text near the edges)

@@ -52,7 +52,7 @@ object AppUpdater {
     private const val KEY_LAST_NOTIFIED = "update_last_notified_version"
     private const val MIN_CHECK_INTERVAL = 6L * 60L * 60L * 1000L // at most one fetch per 6 hours
 
-    private const val RELEASE_API = "https://api.github.com/repos/codegeasse1/Nekoread/releases/latest"
+    private const val RELEASE_API = "https://api.github.com/repos/Wumbo-11/Nekoread/releases/latest"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -62,7 +62,7 @@ object AppUpdater {
     private fun prefs(context: Context) =
         context.getSharedPreferences("nekoread_settings", Context.MODE_PRIVATE)
 
-    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, true)
+    fun isEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
@@ -87,7 +87,7 @@ object AppUpdater {
      */
     suspend fun runCheck(context: Context, force: Boolean = false): UpdateInfo? = withContext(Dispatchers.IO) {
         val p = prefs(context)
-        if (!p.getBoolean(KEY_ENABLED, true)) return@withContext null
+        if (!p.getBoolean(KEY_ENABLED, false)) return@withContext null
         val now = System.currentTimeMillis()
         if (!force && now - p.getLong(KEY_LAST_CHECKED, 0L) < MIN_CHECK_INTERVAL) {
             return@withContext currentUpdate(context)

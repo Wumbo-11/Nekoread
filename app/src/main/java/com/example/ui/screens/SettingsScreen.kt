@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -131,16 +133,16 @@ fun SettingsScreen(
     var readerExpanded by remember { mutableStateOf(true) }
     var libraryExpanded by remember { mutableStateOf(true) }
     var dataExpanded by remember { mutableStateOf(true) }
-    var updatesExpanded by remember { mutableStateOf(true) }
+    var navMenuExpanded by remember { mutableStateOf(true) }
     var appearanceExpanded by remember { mutableStateOf(true) }
-    // Bumped to recompute the update banner after a toggle / "Check now".
-    var updateTick by remember { mutableIntStateOf(0) }
 
     val categories: List<CategoryEntity> by viewModel.categories.collectAsStateWithLifecycle()
     val readerMode: ReaderMode by viewModel.readerMode.collectAsStateWithLifecycle()
     val readerBg: ReaderBg by viewModel.readerBg.collectAsStateWithLifecycle()
     val showPageNumber: Boolean by viewModel.showPageNumber.collectAsStateWithLifecycle()
     val appAccent: AppAccent by viewModel.appAccent.collectAsStateWithLifecycle()
+    val amoledMode: Boolean by viewModel.amoledMode.collectAsStateWithLifecycle()
+    val hiddenNavTabs: Set<String> by viewModel.hiddenNavTabs.collectAsStateWithLifecycle()
 
     // Real export: user picks where to save the backup JSON (SAF).
     val exportLauncher = rememberLauncherForActivityResult(
@@ -263,6 +265,18 @@ fun SettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
+                            ProSettingRow(
+                                icon = Icons.Default.DarkMode,
+                                title = "AMOLED Pure Black",
+                                subtitle = "Hitam pekat (#000000) hemat baterai & minimalis",
+                                trailing = {
+                                    Switch(
+                                        checked = amoledMode,
+                                        onCheckedChange = { viewModel.setAmoledMode(it) }
+                                    )
+                                },
+                                onClick = { viewModel.setAmoledMode(!amoledMode) }
+                            )
                             AppAccent.entries.chunked(4).forEach { rowAccents ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -316,6 +330,47 @@ fun SettingsScreen(
 
             item {
                 ProSettingsSection(
+                    icon = Icons.Default.Menu,
+                    title = "Top Menu",
+                    subtitle = "Tampilkan atau sembunyikan ikon menu di atas",
+                    expanded = navMenuExpanded,
+                    onToggle = { navMenuExpanded = !navMenuExpanded },
+                    content = {
+                        val menuOptions = listOf(
+                            "library" to "Library",
+                            "sources" to "Sources",
+                            "global" to "Global Search",
+                            "catalog" to "Catalog",
+                            "extensions" to "Extensions",
+                            "repos" to "Repos",
+                            "history" to "History & Updates"
+                        )
+                        menuOptions.forEach { (id, label) ->
+                            val visible = id !in hiddenNavTabs
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.setNavTabVisible(id, !visible) }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Switch(
+                                    checked = visible,
+                                    onCheckedChange = { viewModel.setNavTabVisible(id, it) }
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+
+            item {
+                ProSettingsSection(
                     icon = Icons.Default.Storage,
                     title = "Data",
                     subtitle = "Backup and restore your app data",
@@ -340,169 +395,25 @@ fun SettingsScreen(
                 )
             }
 
+            // About (linked to current fork version, no update notifications)
             item {
-                ProSettingsSection(
-                    icon = Icons.Default.SystemUpdate,
-                    title = "App Updates",
-                    subtitle = "Keep your app up to date",
-                    expanded = updatesExpanded,
-                    onToggle = { updatesExpanded = !updatesExpanded },
-                    content = {
-                val updateInfo = remember(updateTick) { AppUpdater.currentUpdate(context) }
-                val updatesEnabled = remember(updateTick) { AppUpdater.isEnabled(context) }
-                var checkingNow by remember { mutableStateOf(false) }
-                val updateProgress by UpdateDownloadService.progress.collectAsStateWithLifecycle()
-                // Surface download errors as a Toast too — the failure would otherwise only live in
-                // a notification, which is invisible without POST_NOTIFICATIONS.
-                LaunchedEffect(updateProgress.error) {
-                    updateProgress.error?.let {
-                        Toast.makeText(context, "Update failed: $it", Toast.LENGTH_LONG).show()
-                    }
-                }
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        if (updateInfo != null) {
-                            Surface(
-                                color = NekoGoldBadge,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "Update available: v${BuildConfig.VERSION_NAME} → v${updateInfo.version}",
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row {
-                                Button(
-                                    onClick = {
-                                        Toast.makeText(context, "Downloading update v${updateInfo.version}...", Toast.LENGTH_SHORT).show()
-                                        UpdateDownloadService.start(context, updateInfo)
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        Icons.Default.SystemUpdate,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Update")
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedButton(
-                                    onClick = { AppUpdater.viewRelease(context, updateInfo) },
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("View on GitHub")
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            if (updateProgress.active) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = updateProgress.message.ifBlank { "Downloading..." },
-                                        style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                            if (updateProgress.error != null) {
-                                Text(
-                                    text = "Update failed: ${updateProgress.error}",
-                                    style = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.error),
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.SystemUpdate, contentDescription = "Updates", tint = proPrimary())
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("Check for updates", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "Notify when a new version is released",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                            Switch(
-                                checked = updatesEnabled,
-                                onCheckedChange = {
-                                    AppUpdater.setEnabled(context, it)
-                                    updateTick++
-                                }
-                            )
-                        }
-
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Check for Updates", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-                                Text("Get the latest version and new features", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            ProPrimaryButton(label = if (checkingNow) "..." else "Check Now", icon = Icons.Default.Download, onClick = {
-                                scope.launch {
-                                    checkingNow = true
-                                    try {
-                                        AppUpdater.runCheck(context, force = true)
-                                        updateTick++
-                                        val fresh = AppUpdater.currentUpdate(context)
-                                        Toast.makeText(context, if (fresh != null) "Update available: v${fresh.version}" else "You're up to date", Toast.LENGTH_SHORT).show()
-                                    } finally {
-                                        checkingNow = false
-                                    }
-                                }
-                            })
-                        }
-                    }
-                }
-                }
-                )
-            }
-
-            // About
-            item {
-                GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+                GlassCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Logo",
-                            tint = proPrimary(),
-                            modifier = Modifier.height(40.dp)
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("NekoRead v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
+                        Text("NekoRead Mod v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "A manga reader built on the Mihon and Aniyomi extension system — install real extensions and browse real sources.",
+                            text = "Build ${BuildInfo.VERSION} • Minimalist & Keiyoushi-ready",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Developer: codegeasse1",
+                            text = "github.com/Wumbo-11/Nekoread",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
@@ -510,7 +421,7 @@ fun SettingsScreen(
                             ),
                             modifier = Modifier.clickable {
                                 context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/codegeasse1"))
+                                    Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Wumbo-11/Nekoread"))
                                 )
                             }
                         )

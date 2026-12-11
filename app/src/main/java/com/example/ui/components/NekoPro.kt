@@ -105,10 +105,12 @@ fun ProCountBadge(count: Int, modifier: Modifier = Modifier) {
 
 @Composable
 fun ProModeChip(label: String, icon: ImageVector?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-  val bg = if (selected) proButtonGradient() else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
-  val border = if (selected) null else BorderStroke(1.dp, GlassCardBorder)
-  Surface(shape = RoundedCornerShape(20.dp), border = border, color = Color.Transparent, modifier = modifier.height(34.dp)) {
-    Box(modifier = Modifier.background(bg, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+  Surface(
+    shape = RoundedCornerShape(20.dp),
+    color = if (selected) proPrimary() else MaterialTheme.colorScheme.surfaceVariant,
+    modifier = modifier.height(34.dp)
+  ) {
+    Box(modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
           Icon(icon, null, tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
@@ -135,7 +137,7 @@ fun ProGenreRow(genres: List<String>, selected: String, onSelect: (String) -> Un
   Row(modifier = modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     genres.forEach { g ->
       val sel = g == selected
-      Surface(shape = RoundedCornerShape(16.dp), color = if (sel) proPrimary() else Color.Transparent, border = if (sel) null else BorderStroke(1.dp, GlassCardBorder), modifier = Modifier.height(30.dp)) {
+      Surface(shape = RoundedCornerShape(16.dp), color = if (sel) proPrimary() else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.height(30.dp)) {
         Box(Modifier.clickable { onSelect(g) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
           Text(g, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal), color = if (sel) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -175,7 +177,7 @@ fun ProPillTabs(tabs: List<Pair<String, ImageVector?>>, selected: Int, badgeCoun
 
 @Composable
 fun ProSegmented(options: List<Pair<String, ImageVector?>>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-  Surface(shape = RoundedCornerShape(24.dp), color = ProCardFill, border = BorderStroke(1.dp, GlassCardBorder), modifier = modifier.fillMaxWidth().height(46.dp)) {
+  Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.fillMaxWidth().height(44.dp)) {
     Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       options.forEachIndexed { i, (label, icon) ->
         val sel = i == selected
@@ -283,7 +285,7 @@ fun ProSettingRow(icon: ImageVector, title: String, subtitle: String, trailing: 
 
 @Composable
 fun ProDropdownPill(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-  Surface(shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, GlassCardBorder), color = ProCardFill, modifier = modifier) {
+  Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
     Row(Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
       Spacer(Modifier.width(4.dp))
@@ -340,14 +342,14 @@ fun ProNsfwBadge(modifier: Modifier = Modifier) {
 
 @Composable
 fun ProLangBadge(text: String, modifier: Modifier = Modifier) {
-  Surface(shape = RoundedCornerShape(6.dp), border = BorderStroke(1.dp, GlassCardBorder), color = Color(0x40222938), modifier = modifier) {
+  Surface(shape = RoundedCornerShape(6.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
   }
 }
 
 @Composable
 fun ProGridIconButton(icon: ImageVector, desc: String, onClick: () -> Unit, active: Boolean = false, modifier: Modifier = Modifier) {
-  Surface(shape = CircleShape, color = if (active) proPrimary() else ProCardFill, border = if (active) null else BorderStroke(1.dp, GlassCardBorder), modifier = modifier.size(40.dp)) {
+  Surface(shape = CircleShape, color = if (active) proPrimary() else MaterialTheme.colorScheme.surfaceVariant, modifier = modifier.size(40.dp)) {
     Box(Modifier.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
       Icon(icon, desc, tint = if (active) Color.White else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp))
     }

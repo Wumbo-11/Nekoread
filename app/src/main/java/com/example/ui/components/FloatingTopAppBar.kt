@@ -21,15 +21,14 @@ import com.example.ui.theme.GlassCardBorder
 @Composable
 fun FloatingGlassPill(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(30.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     content: @Composable () -> Unit
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.60f),
+        color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, GlassCardBorder),
-        shadowElevation = 10.dp,
+        shadowElevation = 0.dp,
         modifier = modifier
     ) {
         content()
