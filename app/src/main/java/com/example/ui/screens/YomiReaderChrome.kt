@@ -813,8 +813,6 @@ private fun ReaderSettingsSheet(
     onToggleKeepScreenOn: () -> Unit,
     showReadingMode: Boolean,
     onToggleShowReadingMode: () -> Unit,
-    hiddenReaderButtons: Set<String>,
-    onToggleReaderButton: (String, Boolean) -> Unit,
     webtoonFade: Boolean,
     onToggleWebtoonFade: () -> Unit,
     readerQuality: Int,
