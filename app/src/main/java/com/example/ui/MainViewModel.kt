@@ -134,8 +134,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _autoScrollSpeedDp = MutableStateFlow(80f)
     val autoScrollSpeedDp: StateFlow<Float> = _autoScrollSpeedDp.asStateFlow()
 
-    private val _readerQuality = MutableStateFlow(75)
+    private val _readerQuality = MutableStateFlow(100)
     val readerQuality: StateFlow<Int> = _readerQuality.asStateFlow()
+
+    private val _mangaTranslateJson = MutableStateFlow<String?>(null)
+    val mangaTranslateJson: StateFlow<String?> = _mangaTranslateJson.asStateFlow()
+
+    private val _mangaTranslateSeriesJson = MutableStateFlow<String?>(null)
+    val mangaTranslateSeriesJson: StateFlow<String?> = _mangaTranslateSeriesJson.asStateFlow()
 
     private val _cropBorders = MutableStateFlow(false)
     val cropBorders: StateFlow<Boolean> = _cropBorders.asStateFlow()
@@ -333,11 +339,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _webtoonFade.value = prefs.getBoolean("reader_webtoon_fade", false)
         _autoScroll.value = prefs.getBoolean("reader_auto_scroll", false)
         _autoScrollSpeedDp.value = prefs.getFloat("reader_auto_scroll_speed", 80f)
-        _readerQuality.value = when (prefs.getInt("reader_quality", 75)) {
+        _readerQuality.value = when (prefs.getInt("reader_quality", 100)) {
             50 -> 50
+            75 -> 75
             100 -> 100
-            else -> 75
+            150 -> 150
+            200 -> 200
+            else -> 100
         }
+        _mangaTranslateJson.value = prefs.getString("manga_translate_settings", null)
+        _mangaTranslateSeriesJson.value = prefs.getString("manga_translate_series", null)
     }
 
     // Library Filter & Search
@@ -875,11 +886,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setReaderQuality(quality: Int) {
         val q = when (quality) {
             50 -> 50
+            75 -> 75
             100 -> 100
-            else -> 75
+            150 -> 150
+            200 -> 200
+            else -> 100
         }
         _readerQuality.value = q
         prefs.edit().putInt("reader_quality", q).apply()
+    }
+
+    fun setMangaTranslateJson(json: String) {
+        _mangaTranslateJson.value = json
+        prefs.edit().putString("manga_translate_settings", json).apply()
+    }
+
+    fun setMangaTranslateSeriesJson(json: String) {
+        _mangaTranslateSeriesJson.value = json
+        prefs.edit().putString("manga_translate_series", json).apply()
     }
 
     fun setReaderFit(fit: ReaderFit) {

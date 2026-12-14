@@ -4,23 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer Book Shape -->
-    <path
-        android:fillColor="#8C52FF"
-        android:pathData="M34,28 C34,25.8 35.8,24 38,24 L70,24 C72.2,24 74,25.8 74,28 L74,80 C74,82.2 72.2,84 70,84 L38,84 C35.8,84 34,82.2 34,80 Z" />
-    <!-- Inner Book Pages -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,28 L54,28 L54,78 L38,78 Z M54,28 L70,28 L70,78 L54,78 Z" />
-    <path
-        android:fillColor="#E0E0FF"
-        android:pathData="M53,28 L55,28 L55,78 L53,78 Z" />
-    <!-- Cat Ear Accents on Top of Book -->
-    <path
-        android:fillColor="#FF5252"
-        android:pathData="M40,24 L48,15 L50,24 Z M58,24 L60,15 L68,24 Z" />
-    <!-- Bookmark Ribbon -->
-    <path
-        android:fillColor="#FFD700"
-        android:pathData="M60,28 L66,28 L66,48 L63,44 L60,48 Z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M30,26h4v4h-4zM74,26h4v4h-4zM30,30h4v4h-4zM34,30h4v4h-4zM70,30h4v4h-4zM74,30h4v4h-4zM30,34h4v4h-4zM38,34h4v4h-4zM66,34h4v4h-4zM74,34h4v4h-4zM30,38h4v4h-4zM38,38h4v4h-4zM42,38h4v4h-4zM62,38h4v4h-4zM66,38h4v4h-4zM74,38h4v4h-4zM30,42h4v4h-4zM38,42h4v4h-4zM42,42h4v4h-4zM46,42h4v4h-4zM50,42h4v4h-4zM54,42h4v4h-4zM58,42h4v4h-4zM62,42h4v4h-4zM66,42h4v4h-4zM74,42h4v4h-4zM30,46h4v4h-4zM34,46h4v4h-4zM38,46h4v4h-4zM42,46h4v4h-4zM46,46h4v4h-4zM50,46h4v4h-4zM54,46h4v4h-4zM58,46h4v4h-4zM62,46h4v4h-4zM66,46h4v4h-4zM70,46h4v4h-4zM74,46h4v4h-4zM26,50h4v4h-4zM30,50h4v4h-4zM34,50h4v4h-4zM38,50h4v4h-4zM42,50h4v4h-4zM46,50h4v4h-4zM50,50h4v4h-4zM54,50h4v4h-4zM58,50h4v4h-4zM62,50h4v4h-4zM66,50h4v4h-4zM70,50h4v4h-4zM74,50h4v4h-4zM78,50h4v4h-4zM26,54h4v4h-4zM30,54h4v4h-4zM34,54h4v4h-4zM46,54h4v4h-4zM50,54h4v4h-4zM54,54h4v4h-4zM58,54h4v4h-4zM70,54h4v4h-4zM74,54h4v4h-4zM78,54h4v4h-4zM26,58h4v4h-4zM30,58h4v4h-4zM34,58h4v4h-4zM46,58h4v4h-4zM50,58h4v4h-4zM54,58h4v4h-4zM58,58h4v4h-4zM70,58h4v4h-4zM74,58h4v4h-4zM78,58h4v4h-4zM26,62h4v4h-4zM30,62h4v4h-4zM38,62h4v4h-4zM42,62h4v4h-4zM46,62h4v4h-4zM58,62h4v4h-4zM62,62h4v4h-4zM66,62h4v4h-4zM74,62h4v4h-4zM78,62h4v4h-4zM30,66h4v4h-4zM34,66h4v4h-4zM38,66h4v4h-4zM42,66h4v4h-4zM46,66h4v4h-4zM58,66h4v4h-4zM62,66h4v4h-4zM66,66h4v4h-4zM70,66h4v4h-4zM74,66h4v4h-4zM34,70h4v4h-4zM38,70h4v4h-4zM42,70h4v4h-4zM46,70h4v4h-4zM50,70h4v4h-4zM54,70h4v4h-4zM58,70h4v4h-4zM62,70h4v4h-4zM66,70h4v4h-4zM70,70h4v4h-4zM38,74h4v4h-4zM42,74h4v4h-4zM46,74h4v4h-4zM50,74h4v4h-4zM54,74h4v4h-4zM58,74h4v4h-4zM62,74h4v4h-4zM66,74h4v4h-4z" />
+    <path android:fillColor="#FFA8C0" android:pathData="M34,34h4v4h-4zM70,34h4v4h-4zM34,38h4v4h-4zM70,38h4v4h-4zM34,42h4v4h-4zM70,42h4v4h-4zM50,62h4v4h-4zM54,62h4v4h-4z" />
+    <path android:fillColor="#E8F1FF" android:pathData="M38,54h4v4h-4zM62,54h4v4h-4z" />
+    <path android:fillColor="#14151D" android:pathData="M42,54h4v4h-4zM66,54h4v4h-4zM38,58h4v4h-4zM42,58h4v4h-4zM62,58h4v4h-4zM66,58h4v4h-4z" />
+    <path android:fillColor="#9AA6BC" android:pathData="M22,62h4v4h-4zM82,62h4v4h-4zM22,70h4v4h-4zM82,70h4v4h-4z" />
+    <path android:fillColor="#FFD6E2" android:pathData="M34,62h4v4h-4zM70,62h4v4h-4z" />
+    <path android:fillColor="#DCE3EE" android:pathData="M26,66h4v4h-4zM78,66h4v4h-4zM30,70h4v4h-4zM74,70h4v4h-4zM30,74h4v4h-4zM34,74h4v4h-4zM70,74h4v4h-4zM74,74h4v4h-4zM34,78h4v4h-4zM38,78h4v4h-4zM42,78h4v4h-4zM46,78h4v4h-4zM50,78h4v4h-4zM54,78h4v4h-4zM58,78h4v4h-4zM62,78h4v4h-4zM66,78h4v4h-4zM70,78h4v4h-4z" />
+    <path android:fillColor="#3D4254" android:pathData="M50,66h4v4h-4zM54,66h4v4h-4z" />
 </vector>

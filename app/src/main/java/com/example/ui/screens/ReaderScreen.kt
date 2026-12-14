@@ -101,9 +101,14 @@ import coil.size.Dimension
 import coil.size.Size
 import com.example.data.local.ChapterEntity
 import com.example.data.local.MangaEntity
+import com.example.data.coil.SharpenTransformation
 import com.example.data.coil.cropBorders
 import com.example.data.reader.WebtoonPageCache
 import com.example.data.source.MangaSource
+import com.example.reader.MangaTranslateRuntime
+import com.example.reader.MangaTranslateSettings
+import com.example.reader.MangaTranslateUi
+import org.json.JSONObject
 import com.example.ui.MainViewModel
 import com.example.ui.ColorFilterMode
 import com.example.ui.ReaderBg
@@ -227,6 +232,44 @@ fun ReaderScreen(
     val autoScroll: Boolean by viewModel.autoScroll.collectAsStateWithLifecycle()
     val autoScrollSpeedDp: Float by viewModel.autoScrollSpeedDp.collectAsStateWithLifecycle()
     val readerQuality: Int by viewModel.readerQuality.collectAsStateWithLifecycle()
+    val translateGlobalJson by viewModel.mangaTranslateJson.collectAsStateWithLifecycle()
+    val translateSeriesJson by viewModel.mangaTranslateSeriesJson.collectAsStateWithLifecycle()
+    val translateGlobal = remember(translateGlobalJson) {
+        MangaTranslateSettings.fromJson(translateGlobalJson)
+    }
+    val translateSeriesMap = remember(translateSeriesJson) {
+        val m = HashMap<String, String>()
+        if (!translateSeriesJson.isNullOrBlank()) {
+            runCatching {
+                val o = JSONObject(translateSeriesJson)
+                val it = o.keys()
+                while (it.hasNext()) {
+                    val k = it.next()
+                    m[k] = o.optString(k)
+                }
+            }
+        }
+        m
+    }
+    val translateEffective = remember(manga.id, translateGlobal, translateSeriesMap, seriesOverrideEnabled) {
+        val overrideOn = seriesOverrideEnabled[manga.id] == true
+        if (overrideOn) {
+            translateSeriesMap[manga.id]?.let { MangaTranslateSettings.fromJson(it) } ?: translateGlobal
+        } else {
+            translateGlobal
+        }
+    }
+    fun saveTranslate(next: MangaTranslateSettings) {
+        MangaTranslateRuntime.settings = next
+        if (seriesOverrideEnabled[manga.id] == true) {
+            val o = JSONObject()
+            translateSeriesMap.forEach { (k, v) -> o.put(k, v) }
+            o.put(manga.id, next.toJson().toString())
+            viewModel.setMangaTranslateSeriesJson(o.toString())
+        } else {
+            viewModel.setMangaTranslateJson(next.toJson().toString())
+        }
+    }
     val cropBorders: Boolean by viewModel.cropBorders.collectAsStateWithLifecycle()
     val doubleTapZoom: Boolean by viewModel.doubleTapZoom.collectAsStateWithLifecycle()
     val tapToChangePages: Boolean by viewModel.tapToChangePages.collectAsStateWithLifecycle()
@@ -723,15 +766,19 @@ fun ReaderScreen(
     // far less memory and scrolling stays smooth.
     val imageLoader = LocalImageLoader.current
     val context = LocalContext.current
+    LaunchedEffect(context) {
+        MangaTranslateRuntime.configure(context.applicationContext)
+    }
+    LaunchedEffect(translateEffective) {
+        MangaTranslateRuntime.settings = translateEffective
+    }
     val screenWidthPx = context.resources.displayMetrics.widthPixels
     val screenHeightPx = context.resources.displayMetrics.heightPixels
     val density = LocalDensity.current
-    // Webtoon strips are always displayed at fill-width (never zoomed), so decoding them below the
-    // full screen width costs a little sharpness but makes decodes and memory much cheaper — the
-    // main source of scroll stutter on tall strips. The reader's "Image quality" setting picks the
-    // width (50/75/100%); the Low tier also decodes as RGB_565 (half the memory) for heavy
-    // full-HD/4K chapters.
-    val webtoonDecodeWidth = (screenWidthPx * readerQuality / 100f).roundToInt().coerceAtLeast(360)
+    // Webtoon decode width: 50% (Low), 75% (Medium), 100% (High), 150% (Ultra), 200% (4K),
+    // clamped to 360..2160 px. High/Ultra/4K also applies SharpenTransformation for crisper text.
+    val webtoonDecodeWidth = (screenWidthPx * readerQuality / 100f).roundToInt().coerceIn(360, 2160)
+    val sharpenPages = readerQuality >= 100
     // Low-quality webtoon pages decode as RGB_565: half the memory per strip for nearly identical
     // appearance (webtoon art is flat colors). Paged modes stay full ARGB_8888.
     val useRgb565 = isWebtoon && readerQuality == 50
@@ -998,6 +1045,7 @@ fun ReaderScreen(
                                         .decoderDispatcher(readerPageDecodeDispatcher)
                                         .apply {
                                             if (cropBorders) cropBorders(true)
+                                            if (sharpenPages) transformations(SharpenTransformation())
                                         }
                                         .build(),
                                 )
@@ -1242,6 +1290,7 @@ fun ReaderScreen(
                         colorFilter = webtoonColorFilter,
                         decodeWidth = displayDecodeWidth,
                         rgb565 = useRgb565,
+                        sharpen = sharpenPages,
                         autoScroll = autoScroll,
                         autoScrollSpeedDp = autoScrollSpeedDp,
                         initialPageIndex = webtoonInitialPos,
@@ -1526,6 +1575,24 @@ fun ReaderScreen(
             onToggleWebtoonFade = { viewModel.setWebtoonFade(!webtoonFade) },
             readerQuality = readerQuality,
             onSelectReaderQuality = { viewModel.setReaderQuality(it) },
+            translateUi = MangaTranslateUi(
+                enabled = translateEffective.enabled,
+                onToggle = { saveTranslate(translateEffective.copy(enabled = !translateEffective.enabled)) },
+                orig = translateEffective.orig,
+                onOrig = { saveTranslate(translateEffective.copy(orig = it)) },
+                target = translateEffective.target,
+                onTarget = { saveTranslate(translateEffective.copy(target = it)) },
+                engine = translateEffective.engine,
+                onEngine = { saveTranslate(translateEffective.copy(engine = it)) },
+                geminiKey = translateEffective.geminiKey,
+                onSaveKey = { saveTranslate(translateEffective.withKey(it)) },
+                settings = translateEffective,
+                onSaveSettings = { saveTranslate(it) },
+                onRetranslate = {
+                    MangaTranslateRuntime.clearCache()
+                    MangaTranslateRuntime.settings = translateEffective
+                },
+            ),
             onResetSettings = {
                 viewModel.setReaderOrientation(ReaderOrientation.AUTO)
                 viewModel.setKeepScreenOn(true)

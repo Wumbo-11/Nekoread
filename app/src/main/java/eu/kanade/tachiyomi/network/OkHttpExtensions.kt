@@ -178,6 +178,6 @@ fun <T> decodeFromJsonResponse(
  * @param code [Int] the HTTP status code
  * @param url [String] the request URL that produced the error, when known.
  */
-class HttpException(val code: Int, val url: String = "") : IllegalStateException(
+class HttpException @JvmOverloads constructor(val code: Int, val url: String = "") : IllegalStateException(
     "HTTP error $code" + if (url.isNotBlank()) " — $url" else "",
 )

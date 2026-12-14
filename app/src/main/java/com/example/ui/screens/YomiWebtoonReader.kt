@@ -50,6 +50,7 @@ fun YomiWebtoonReader(
     colorFilter: android.graphics.ColorFilter?,
     decodeWidth: Int,
     rgb565: Boolean,
+    sharpen: Boolean = false,
     autoScroll: Boolean,
     autoScrollSpeedDp: Float,
     initialPageIndex: Int,
@@ -109,6 +110,7 @@ fun YomiWebtoonReader(
             v.colorFilter = colorFilter
             v.decodeWidth = decodeWidth
             v.decodeRgb565 = rgb565
+            v.sharpenPages = sharpen
             v.onPageChanged = { seg, page, total -> onPageChanged(seg, page, total) }
             v.onNearEndChanged = { near -> onNearEndChanged(near) }
             v.onMenuTap = { onMenuTap() }
@@ -129,6 +131,7 @@ fun YomiWebtoonReader(
             v.colorFilter = colorFilter
             v.decodeWidth = decodeWidth
             v.decodeRgb565 = rgb565
+            v.sharpenPages = sharpen
             v.setTheme(bgColor.toArgb(), textColor.toArgb())
             if (lastSignature != itemsSignature) {
                 lastSignature = itemsSignature

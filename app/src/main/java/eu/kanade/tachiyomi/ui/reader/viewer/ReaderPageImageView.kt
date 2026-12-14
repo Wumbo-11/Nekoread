@@ -25,6 +25,7 @@ import coil.size.Dimension
 import coil.size.Size
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
+import com.example.data.coil.SharpenTransformation
 import com.example.data.coil.cropBorders
 import com.example.data.reader.WebtoonPageCache
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonBorderDetector
@@ -434,6 +435,10 @@ open class ReaderPageImageView @JvmOverloads constructor(
             // simultaneous multi-megabyte decodes from each slowing to ~420ms. Not part of the
             // memory-cache key, so the prewarm's warm (which sets it too) still hits.
             .decoderDispatcher(readerPageDecodeDispatcher)
+        // Crispness pass (High/Ultra/4K): same flag the warm loop sets under the
+        // same quality condition, so the warm's bitmap is exactly the one the
+        // bind hits — transformations are part of Coil's memory-cache key.
+        if (config.sharpen) builder.transformations(SharpenTransformation())
         // Only opt into the border-crop path when actually cropping. Setting the crop parameter
         // (even to false) changes Coil's memory-cache key (MemoryCacheService: parameters become
         // key extras), so an always-set parameter would make the prewarm's warm request — which
@@ -600,6 +605,7 @@ open class ReaderPageImageView @JvmOverloads constructor(
         val isTallImage: Boolean? = null,
         val canUseHardwareBitmap: Boolean? = null,
         val decodeRgb565: Boolean = false,
+        val sharpen: Boolean = false,
         val alwaysDecodeLongStripWithSSIV: Boolean = false,
         val doubleTapZoom: Boolean = true,
         val disableZoomIn: Boolean = false,

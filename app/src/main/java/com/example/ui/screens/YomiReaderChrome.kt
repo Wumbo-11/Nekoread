@@ -9,9 +9,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +61,7 @@ import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.ViewComfy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -70,6 +73,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -79,10 +83,22 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.example.reader.MangaOrigLang
+import com.example.reader.MangaTargetLang
+import com.example.reader.MangaTranslateEngine
+import com.example.reader.MangaTranslateRuntime
+import com.example.reader.MangaTranslateSettings
+import com.example.reader.MangaTranslateUi
+import com.example.reader.OfflineLangModel
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -237,6 +253,7 @@ fun YomiReaderChrome(
     onToggleWebtoonFade: () -> Unit,
     readerQuality: Int,
     onSelectReaderQuality: (Int) -> Unit,
+    translateUi: MangaTranslateUi? = null,
     onResetSettings: () -> Unit,
     seriesOverrideEnabled: Boolean,
     onToggleSeriesOverride: () -> Unit,
@@ -357,6 +374,7 @@ fun YomiReaderChrome(
                 onToggleWebtoonFade = onToggleWebtoonFade,
                 readerQuality = readerQuality,
                 onSelectReaderQuality = onSelectReaderQuality,
+                translateUi = translateUi,
                 cropBorders = cropBorders,
                 onToggleCropBorders = onToggleCropBorders,
                 cropBordersPaged = cropBordersPaged,
@@ -817,6 +835,7 @@ private fun ReaderSettingsSheet(
     onToggleWebtoonFade: () -> Unit,
     readerQuality: Int,
     onSelectReaderQuality: (Int) -> Unit,
+    translateUi: MangaTranslateUi? = null,
     cropBorders: Boolean,
     onToggleCropBorders: () -> Unit,
     cropBordersPaged: Boolean,
@@ -883,7 +902,11 @@ private fun ReaderSettingsSheet(
     onToggleSeriesOverride: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("Reading mode", "General", "Color")
+    val tabs = if (translateUi != null) {
+        listOf("Mode", "General", "Color", "Translate")
+    } else {
+        listOf("Reading mode", "General", "Color")
+    }
     val sheetMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
 
     // Open fully expanded: with the default half-expanded sheet the first drag only
@@ -1009,6 +1032,7 @@ private fun ReaderSettingsSheet(
                     onColorAdjustChange = onColorAdjustChange,
                     onResetColorAdjust = onResetColorAdjust,
                 )
+                3 -> if (translateUi != null) SettingsTranslateTab(translateUi)
             }
         }
         Row(
@@ -1488,12 +1512,17 @@ private fun ColumnScope.SettingsGeneralTab(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
         )
         Row(
-            modifier = Modifier.padding(start = 16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             QualityChip("Low (fast)", readerQuality == 50) { onSelectReaderQuality(50) }
             QualityChip("Medium", readerQuality == 75) { onSelectReaderQuality(75) }
             QualityChip("High (sharp)", readerQuality == 100) { onSelectReaderQuality(100) }
+            QualityChip("Ultra", readerQuality == 150) { onSelectReaderQuality(150) }
+            QualityChip("4K", readerQuality == 200) { onSelectReaderQuality(200) }
         }
     }
     SectionCard("Gestures") {
@@ -2242,3 +2271,548 @@ private fun sliderAccentColors() = SliderDefaults.colors(
     activeTrackColor = Accent,
     inactiveTrackColor = Muted.copy(alpha = 0.25f),
 )
+
+@Composable
+private fun ColumnScope.SettingsTranslateTab(t: MangaTranslateUi) {
+    val scope = rememberCoroutineScope()
+    val st = t.settings
+    var showOrigDialog by remember { mutableStateOf(false) }
+    var showTargetDialog by remember { mutableStateOf(false) }
+    var showOfflineDialog by remember { mutableStateOf(false) }
+    val modelRev by MangaTranslateRuntime.modelRev().collectAsState()
+    var downloadedMlCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(modelRev) {
+        downloadedMlCount = runCatching {
+            MangaTranslateRuntime.listOfflineModels().count { it.downloaded }
+        }.getOrDefault(0)
+    }
+
+    val modeIndex = when (t.engine) {
+        MangaTranslateEngine.GOOGLE -> 0
+        MangaTranslateEngine.MLKIT -> 1
+        else -> 2
+    }
+    val rim = Color.White.copy(alpha = 0.14f)
+
+    SectionCard("Live Page Translation") {
+        ToggleRow(
+            label = "Translate manga pages",
+            subtitle = "Auto-detect speech bubbles & overlay translation",
+            checked = t.enabled,
+            onCheckedChange = { t.onToggle() },
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = { showOrigDialog = true },
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.05f),
+                border = BorderStroke(1.dp, rim),
+                modifier = Modifier.weight(1f),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text("From", style = MaterialTheme.typography.labelSmall.copy(color = Muted))
+                    Text(
+                        text = t.orig.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = OnDark, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+            Surface(
+                onClick = {
+                    val matchedOrig = MangaOrigLang.entries.firstOrNull { it.code == t.target.code }
+                    val matchedTarget = MangaTargetLang.entries.firstOrNull { it.code == t.orig.code }
+                    if (matchedOrig != null && matchedTarget != null) {
+                        t.onSaveSettings(st.copy(orig = matchedOrig, target = matchedTarget))
+                    }
+                },
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, rim),
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("⇄", color = OnDark, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+            Surface(
+                onClick = { showTargetDialog = true },
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.05f),
+                border = BorderStroke(1.dp, rim),
+                modifier = Modifier.weight(1f),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text("To", style = MaterialTheme.typography.labelSmall.copy(color = Muted))
+                    Text(
+                        text = t.target.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium.copy(color = OnDark, fontWeight = FontWeight.SemiBold),
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = "Translation engine",
+            style = MaterialTheme.typography.bodySmall.copy(color = Muted),
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp),
+        )
+        Surface(
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.04f),
+            border = BorderStroke(1.dp, rim),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf("Online", "Offline (ML Kit)", "My AI key").forEachIndexed { idx, label ->
+                    val sel = modeIndex == idx
+                    Surface(
+                        onClick = {
+                            val nextEngine = when (idx) {
+                                0 -> MangaTranslateEngine.GOOGLE
+                                1 -> MangaTranslateEngine.MLKIT
+                                else -> if (t.engine.isAi) t.engine else MangaTranslateEngine.GEMINI
+                            }
+                            t.onEngine(nextEngine)
+                        },
+                        shape = CircleShape,
+                        color = if (sel) Accent else Color.Transparent,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (sel) Color(0xFF0E1117) else OnDark,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (modeIndex == 1) {
+            Spacer(Modifier.height(10.dp))
+            Surface(
+                onClick = { showOfflineDialog = true },
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.05f),
+                border = BorderStroke(1.dp, rim),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "ML Kit Language Packs ($downloadedMlCount ready)",
+                            style = MaterialTheme.typography.bodyMedium.copy(color = OnDark, fontWeight = FontWeight.SemiBold),
+                        )
+                        Text(
+                            text = "Instant offline translation (~30 MB per language)",
+                            style = MaterialTheme.typography.bodySmall.copy(color = Muted),
+                        )
+                    }
+                    Text(
+                        text = "Manage",
+                        style = MaterialTheme.typography.labelMedium.copy(color = Accent, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        }
+
+        if (modeIndex == 2) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    MangaTranslateEngine.GEMINI to "Gemini",
+                    MangaTranslateEngine.OPENAI to "ChatGPT",
+                    MangaTranslateEngine.CLAUDE to "Claude",
+                    MangaTranslateEngine.GROK to "Grok",
+                    MangaTranslateEngine.CUSTOM to "Custom",
+                ).forEach { (eng, label) ->
+                    QualityChip(label, t.engine == eng) { t.onEngine(eng) }
+                }
+            }
+
+            var keyDraft by remember(t.engine, st.activeKey()) { mutableStateOf(st.activeKey()) }
+            var modelDraft by remember(t.engine, st.activeModel()) { mutableStateOf(st.activeModel()) }
+            var baseUrlDraft by remember(st.customBaseUrl) { mutableStateOf(st.customBaseUrl) }
+            var testStatus by remember(t.engine) { mutableStateOf<String?>(null) }
+            var testing by remember(t.engine) { mutableStateOf(false) }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (t.engine == MangaTranslateEngine.CUSTOM) {
+                    OutlinedTextField(
+                        value = baseUrlDraft,
+                        onValueChange = { baseUrlDraft = it },
+                        label = { Text("Base URL (OpenAI-compatible)") },
+                        placeholder = { Text("https://api.deepseek.com/v1") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                OutlinedTextField(
+                    value = keyDraft,
+                    onValueChange = { keyDraft = it },
+                    label = { Text(MangaTranslateSettings.keyHintFor(t.engine).ifBlank { "API Key" }) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = modelDraft,
+                    onValueChange = { modelDraft = it },
+                    label = { Text("Model") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val presets = MangaTranslateSettings.modelPresetsFor(t.engine)
+                if (presets.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        presets.forEach { preset ->
+                            QualityChip(preset, modelDraft == preset) {
+                                modelDraft = preset
+                                t.onSaveSettings(
+                                    st.withKey(keyDraft.trim())
+                                        .withModel(preset)
+                                        .copy(customBaseUrl = baseUrlDraft.trim()),
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            t.onSaveSettings(
+                                st.withKey(keyDraft.trim())
+                                    .withModel(modelDraft.trim())
+                                    .copy(customBaseUrl = baseUrlDraft.trim()),
+                            )
+                            testStatus = "Saved"
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Save")
+                    }
+                    OutlinedButton(
+                        enabled = !testing,
+                        onClick = {
+                            val candidate = st.withKey(keyDraft.trim())
+                                .withModel(modelDraft.trim())
+                                .copy(customBaseUrl = baseUrlDraft.trim())
+                            t.onSaveSettings(candidate)
+                            testing = true
+                            testStatus = "Testing…"
+                            scope.launch {
+                                val r = MangaTranslateRuntime.testApiConnection(candidate)
+                                testStatus = r.fold(
+                                    onSuccess = { msg -> "OK: $msg" },
+                                    onFailure = { e -> "Failed: ${e.message ?: e.javaClass.simpleName}" },
+                                )
+                                testing = false
+                            }
+                        },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = OnDark),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (testing) "Testing…" else "Test API")
+                    }
+                }
+                if (testStatus != null) {
+                    Text(
+                        text = testStatus!!,
+                        style = MaterialTheme.typography.bodySmall.copy(color = Accent),
+                    )
+                }
+                ToggleRow(
+                    label = "Vision OCR",
+                    subtitle = "Send page image to AI for better vertical/handwritten text",
+                    checked = st.visionOcr,
+                    onCheckedChange = { t.onSaveSettings(st.copy(visionOcr = !st.visionOcr)) },
+                )
+            }
+        }
+    }
+
+    SectionCard("Overlay & Display") {
+        ToggleRow(
+            label = "Adaptive speech bubbles",
+            subtitle = "Match bubble background color automatically",
+            checked = st.adaptiveBubble,
+            onCheckedChange = { t.onSaveSettings(st.copy(adaptiveBubble = !st.adaptiveBubble)) },
+        )
+        ToggleRow(
+            label = "Tap bubble to peek original",
+            subtitle = "Tap a translated bubble to view the raw text",
+            checked = st.tapPeekOriginal,
+            onCheckedChange = { t.onSaveSettings(st.copy(tapPeekOriginal = !st.tapPeekOriginal)) },
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Text scale", style = MaterialTheme.typography.bodyMedium.copy(color = OnDark))
+            Text("${(st.overlayScale * 100).toInt()}%", style = MaterialTheme.typography.bodySmall.copy(color = Accent))
+        }
+        Slider(
+            value = st.overlayScale,
+            onValueChange = { t.onSaveSettings(st.copy(overlayScale = it)) },
+            valueRange = 0.7f..1.5f,
+            colors = sliderAccentColors(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            OutlinedButton(
+                onClick = { t.onRetranslate() },
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+            ) {
+                Text("Re-translate page")
+            }
+        }
+    }
+
+    if (showOrigDialog) {
+        AlertDialog(
+            onDismissRequest = { showOrigDialog = false },
+            containerColor = SheetColor,
+            titleContentColor = OnDark,
+            textContentColor = OnDark,
+            title = { Text("Source language") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(MangaOrigLang.entries) { lang ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    t.onOrig(lang)
+                                    showOrigDialog = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = lang.label,
+                                color = if (lang == t.orig) Accent else OnDark,
+                                fontWeight = if (lang == t.orig) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            if (lang == t.orig) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOrigDialog = false }) { Text("Close", color = Accent) }
+            },
+        )
+    }
+
+    if (showTargetDialog) {
+        AlertDialog(
+            onDismissRequest = { showTargetDialog = false },
+            containerColor = SheetColor,
+            titleContentColor = OnDark,
+            textContentColor = OnDark,
+            title = { Text("Translate to") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(MangaTargetLang.entries) { lang ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    t.onTarget(lang)
+                                    showTargetDialog = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = lang.label,
+                                color = if (lang == t.target) Accent else OnDark,
+                                fontWeight = if (lang == t.target) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            if (lang == t.target) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = Accent, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTargetDialog = false }) { Text("Close", color = Accent) }
+            },
+        )
+    }
+
+    if (showOfflineDialog) {
+        OfflineMlKitDialog(
+            targetLang = t.target,
+            onDismiss = { showOfflineDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun OfflineMlKitDialog(
+    targetLang: MangaTargetLang,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val modelRev by MangaTranslateRuntime.modelRev().collectAsState()
+    var models by remember { mutableStateOf<List<OfflineLangModel>>(emptyList()) }
+    var busyCodes by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(modelRev) {
+        models = runCatching { MangaTranslateRuntime.listOfflineModels() }.getOrDefault(emptyList())
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SheetColor,
+        titleContentColor = OnDark,
+        textContentColor = OnDark,
+        title = { Text("Offline Language Packs") },
+        text = {
+            Column(Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = {
+                        statusMsg = "Downloading manga pack (JP/KR/ZH/EN + ${targetLang.label})…"
+                        scope.launch {
+                            val r = MangaTranslateRuntime.downloadMangaPack(targetLang.code)
+                            statusMsg = r.fold(
+                                onSuccess = { n -> "Pack ready ($n models)!" },
+                                onFailure = { e -> "Download failed: ${e.message ?: e.javaClass.simpleName}" },
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Accent),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Download Manga Pack (JP/KR/ZH/EN + ${targetLang.label})")
+                }
+                if (statusMsg != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(statusMsg!!, style = MaterialTheme.typography.bodySmall.copy(color = Accent))
+                }
+                Spacer(Modifier.height(8.dp))
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(models, key = { it.code }) { item ->
+                        val isBusy = busyCodes.contains(item.code) || item.downloading
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.label, color = OnDark, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    text = when {
+                                        isBusy -> "Downloading…"
+                                        item.downloaded -> "Downloaded"
+                                        else -> "~30 MB"
+                                    },
+                                    color = if (item.downloaded) Accent else Muted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                            if (isBusy) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Accent,
+                                )
+                            } else if (item.downloaded) {
+                                TextButton(onClick = {
+                                    scope.launch { MangaTranslateRuntime.deleteOfflineModel(item.code) }
+                                }) {
+                                    Text("Delete", color = Muted)
+                                }
+                            } else {
+                                TextButton(onClick = {
+                                    busyCodes = busyCodes + item.code
+                                    scope.launch {
+                                        val r = MangaTranslateRuntime.downloadOfflineModel(item.code)
+                                        r.onFailure { e -> statusMsg = "Failed: ${e.message ?: e.javaClass.simpleName}" }
+                                        busyCodes = busyCodes - item.code
+                                    }
+                                }) {
+                                    Text("Download", color = Accent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Done", color = Accent) }
+        },
+    )
+}
