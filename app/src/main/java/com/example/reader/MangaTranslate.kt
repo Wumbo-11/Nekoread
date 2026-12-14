@@ -1921,10 +1921,6 @@ object MangaTranslateRuntime {
         onItem: suspend (index: Int, translated: String?) -> Unit,
     ) {
         when (st.engine) {
-                if (!anyLocal) {
-                    translateMlKitStreaming(texts, st, onItem)
-                }
-            }
             MangaTranslateEngine.MLKIT -> translateMlKitStreaming(texts, st, onItem)
             MangaTranslateEngine.GOOGLE -> {
                 val out = translateGoogle(texts, st)
