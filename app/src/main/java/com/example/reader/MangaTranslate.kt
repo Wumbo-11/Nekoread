@@ -2350,6 +2350,21 @@ object MangaTranslateRuntime {
         }
     }
 
+    private fun buildGeminiGenConfig(model: String, base: JSONObject, includeThinking: Boolean): JSONObject {
+        val cfg = JSONObject(base.toString())
+        if (!includeThinking) return cfg
+        val m = model.lowercase()
+        when {
+            m.contains("gemini-3") -> {
+                cfg.put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+            }
+            m.contains("gemini-2.5") && m.contains("flash") -> {
+                cfg.put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            }
+        }
+        return cfg
+    }
+
     private suspend fun translateGemini(
         texts: List<String>,
         st: MangaTranslateSettings,
@@ -2378,17 +2393,18 @@ object MangaTranslateRuntime {
             }
         }
         val model = st.activeModel(MangaTranslateEngine.GEMINI)
-        val genCfg = JSONObject().put("temperature", 0.25).apply {
-            if (model.contains("flash", ignoreCase = true)) {
-                put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-            }
-        }
-        val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-            .put("generationConfig", genCfg)
-            .toString()
         val url = "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(model, "UTF-8")}:generateContent?key=${URLEncoder.encode(key, "UTF-8")}"
-        val (code, raw) = postHttpJson(url, body)
+        val baseCfg = JSONObject().put("temperature", 0.25)
+        fun makeBody(includeThinking: Boolean): String = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+            .put("generationConfig", buildGeminiGenConfig(model, baseCfg, includeThinking))
+            .toString()
+        var (code, raw) = postHttpJson(url, makeBody(includeThinking = true))
+        if (code == 400) {
+            val retry = postHttpJson(url, makeBody(includeThinking = false))
+            code = retry.first
+            raw = retry.second
+        }
         if (code !in 200..299 || raw.isNullOrBlank()) {
             trNote("gemini-http-$code")
             return@withContext texts.map { null }
@@ -2583,16 +2599,17 @@ object MangaTranslateRuntime {
             MangaTranslateEngine.GEMINI -> {
                 val model = st.activeModel()
                 val url = "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(model, "UTF-8")}:generateContent?key=${URLEncoder.encode(key, "UTF-8")}"
-                val genCfg = JSONObject().put("maxOutputTokens", 16).apply {
-                    if (model.contains("flash", ignoreCase = true)) {
-                        put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
-                    }
-                }
-                val body = JSONObject()
+                val baseCfg = JSONObject().put("maxOutputTokens", 16)
+                fun makeBody(includeThinking: Boolean): String = JSONObject()
                     .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Reply with ONLY: OK")))))
-                    .put("generationConfig", genCfg)
+                    .put("generationConfig", buildGeminiGenConfig(model, baseCfg, includeThinking))
                     .toString()
-                val (code, raw) = postHttpJson(url, body)
+                var (code, raw) = postHttpJson(url, makeBody(includeThinking = true))
+                if (code == 400) {
+                    val retry = postHttpJson(url, makeBody(includeThinking = false))
+                    code = retry.first
+                    raw = retry.second
+                }
                 if (code in 200..299) Result.success("Connected ($model)")
                 else Result.failure(Exception(extractApiError(code, raw)))
             }
