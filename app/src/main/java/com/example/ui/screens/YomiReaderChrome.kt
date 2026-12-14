@@ -2555,12 +2555,17 @@ private fun ColumnScope.SettingsTranslateTab(t: MangaTranslateUi) {
                             testing = true
                             testStatus = "Testing…"
                             scope.launch {
-                                val r = MangaTranslateRuntime.testApiConnection(candidate)
-                                testStatus = r.fold(
-                                    onSuccess = { msg -> "OK: $msg" },
-                                    onFailure = { e -> "Failed: ${e.message ?: e.javaClass.simpleName}" },
-                                )
-                                testing = false
+                                try {
+                                    val r = MangaTranslateRuntime.testApiConnection(candidate)
+                                    testStatus = r.fold(
+                                        onSuccess = { msg -> "OK: $msg" },
+                                        onFailure = { e -> "Failed: ${e.message ?: e.javaClass.simpleName}" },
+                                    )
+                                } catch (e: Exception) {
+                                    testStatus = "Failed: ${e.message ?: e.javaClass.simpleName}"
+                                } finally {
+                                    testing = false
+                                }
                             }
                         },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = OnDark),
@@ -2586,6 +2591,40 @@ private fun ColumnScope.SettingsTranslateTab(t: MangaTranslateUi) {
     }
 
     SectionCard("Overlay & Display") {
+        Text(
+            text = "Manga lettering font",
+            style = MaterialTheme.typography.bodySmall.copy(color = Muted),
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QualityChip("Manga Comic", st.letterFont == 0) { t.onSaveSettings(st.copy(letterFont = 0)) }
+            QualityChip("Comic Neue", st.letterFont == 1) { t.onSaveSettings(st.copy(letterFont = 1)) }
+            QualityChip("Clean Bold", st.letterFont == 2) { t.onSaveSettings(st.copy(letterFont = 2)) }
+            QualityChip("Serif", st.letterFont == 3) { t.onSaveSettings(st.copy(letterFont = 3)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Letter case",
+            style = MaterialTheme.typography.bodySmall.copy(color = Muted),
+            modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 6.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            QualityChip("ALL CAPS (Manga)", st.letterCase == 0) { t.onSaveSettings(st.copy(letterCase = 0)) }
+            QualityChip("Normal", st.letterCase == 1) { t.onSaveSettings(st.copy(letterCase = 1)) }
+        }
+        Spacer(Modifier.height(6.dp))
         ToggleRow(
             label = "Adaptive speech bubbles",
             subtitle = "Match bubble background color automatically",

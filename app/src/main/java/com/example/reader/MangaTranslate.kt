@@ -163,12 +163,12 @@ data class MangaTranslateSettings(
     val grokKey: String = "",
     val customKey: String = "",
     val customBaseUrl: String = "",
-    val geminiModel: String = "gemini-2.5-flash",
+    val geminiModel: String = "gemini-3.5-flash",
     val openAiModel: String = "gpt-4o-mini",
     val claudeModel: String = "claude-sonnet-4-20250514",
     val grokModel: String = "grok-3-mini",
     val customModel: String = "deepseek-chat",
-    val visionOcr: Boolean = true,
+    val visionOcr: Boolean = false,
     val overlayScale: Float = 1.0f,
     val adaptiveBubble: Boolean = true,
     val tapPeekOriginal: Boolean = true,
@@ -198,7 +198,7 @@ data class MangaTranslateSettings(
     }
 
     fun activeModel(e: MangaTranslateEngine = engine): String = when (e) {
-        MangaTranslateEngine.GEMINI -> geminiModel.ifBlank { "gemini-2.5-flash" }
+        MangaTranslateEngine.GEMINI -> geminiModel.ifBlank { "gemini-3.5-flash" }
         MangaTranslateEngine.OPENAI -> openAiModel.ifBlank { "gpt-4o-mini" }
         MangaTranslateEngine.CLAUDE -> claudeModel.ifBlank { "claude-sonnet-4-20250514" }
         MangaTranslateEngine.GROK -> grokModel.ifBlank { "grok-3-mini" }
@@ -250,9 +250,9 @@ data class MangaTranslateSettings(
 
         fun modelPresetsFor(e: MangaTranslateEngine): List<String> = when (e) {
             MangaTranslateEngine.GEMINI -> listOf(
-                "gemini-2.5-flash",
-                "gemini-2.5-pro",
-                "gemini-2.0-flash",
+                "gemini-3.5-flash",
+                "gemini-3.5-flash-lite",
+                "gemini-3.6-flash",
                 "gemini-2.5-flash-lite",
             )
             MangaTranslateEngine.OPENAI -> listOf(
@@ -316,7 +316,7 @@ data class MangaTranslateSettings(
                     claudeModel = o.optString("claudeModel", DEFAULTS.claudeModel).ifBlank { DEFAULTS.claudeModel },
                     grokModel = o.optString("grokModel", DEFAULTS.grokModel).ifBlank { DEFAULTS.grokModel },
                     customModel = o.optString("customModel", DEFAULTS.customModel).ifBlank { DEFAULTS.customModel },
-                    visionOcr = o.optBoolean("visionOcr", true),
+                    visionOcr = o.optBoolean("visionOcr", false),
                     overlayScale = o.optDouble("overlayScale", 1.0).toFloat().coerceIn(0.75f, 1.45f),
                     adaptiveBubble = o.optBoolean("adaptiveBubble", true),
                     tapPeekOriginal = o.optBoolean("tapPeekOriginal", true),
@@ -2286,7 +2286,10 @@ object MangaTranslateRuntime {
         val visionNote = if (withVision) {
             "You are looking at the actual manga/manhwa page image. For each numbered [box ...] item below, READ the real artwork text inside that box yourself (correcting any garbled OCR hint, vertical text splits, or missing characters) and translate it accurately in context of the scene and speaker! "
         } else ""
-        return "${visionNote}Translate these numbered manga/manhwa speech bubbles from $origLabel to ${st.target.label}. " +
+        val idStyleNote = if (st.target == MangaTargetLang.ID) {
+            "For Indonesian, use natural casual comic/manhwa dialogue (like top Indonesian scanlation teams: aku/kamu, gue/lu, kak, bang, dll. matching the speaker's vibe — NEVER stiff formal textbook Indonesian). "
+        } else ""
+        return "${visionNote}${idStyleNote}Translate these numbered manga/manhwa speech bubbles from $origLabel to ${st.target.label}. " +
             "Write like an elite official manga localizer: natural spoken dialogue matching emotion, tone, honorific nuance, and panel pacing; " +
             "keep character names, skills, and titles consistent and naturally transliterated into ${st.target.label}; " +
             "preserve punctuation (!, ?, ...). " +
@@ -2330,14 +2333,14 @@ object MangaTranslateRuntime {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, bounds)
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            val sample = max(1, max(bounds.outWidth / 1280, bounds.outHeight / 2048))
+            val sample = max(1, max(bounds.outWidth / 960, bounds.outHeight / 1600))
             val bmp = BitmapFactory.decodeFile(
                 file.absolutePath,
                 BitmapFactory.Options().apply { inSampleSize = sample },
             ) ?: return null
             try {
                 val baos = ByteArrayOutputStream()
-                bmp.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                bmp.compress(Bitmap.CompressFormat.JPEG, 75, baos)
                 Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
             } finally {
                 if (!bmp.isRecycled) bmp.recycle()
@@ -2374,11 +2377,16 @@ object MangaTranslateRuntime {
                 )
             }
         }
+        val model = st.activeModel(MangaTranslateEngine.GEMINI)
+        val genCfg = JSONObject().put("temperature", 0.25).apply {
+            if (model.contains("flash", ignoreCase = true)) {
+                put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+            }
+        }
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
-            .put("generationConfig", JSONObject().put("temperature", 0.25))
+            .put("generationConfig", genCfg)
             .toString()
-        val model = st.activeModel(MangaTranslateEngine.GEMINI)
         val url = "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(model, "UTF-8")}:generateContent?key=${URLEncoder.encode(key, "UTF-8")}"
         val (code, raw) = postHttpJson(url, body)
         if (code !in 200..299 || raw.isNullOrBlank()) {
@@ -2386,13 +2394,20 @@ object MangaTranslateRuntime {
             return@withContext texts.map { null }
         }
         try {
-            val out = JSONObject(raw).optJSONArray("candidates")
+            val respParts = JSONObject(raw).optJSONArray("candidates")
                 ?.optJSONObject(0)
                 ?.optJSONObject("content")
                 ?.optJSONArray("parts")
-                ?.optJSONObject(0)
-                ?.optString("text")
-                .orEmpty()
+            val out = buildString {
+                if (respParts != null) {
+                    for (i in 0 until respParts.length()) {
+                        val p = respParts.optJSONObject(i) ?: continue
+                        if (!p.optBoolean("thought", false)) {
+                            append(p.optString("text"))
+                        }
+                    }
+                }
+            }
             mapAiReply(out, texts, nonBlank)
         } catch (e: Exception) {
             texts.map { null }
@@ -2566,10 +2581,19 @@ object MangaTranslateRuntime {
         val probe = listOf("こんにちは")
         val res = when (st.engine) {
             MangaTranslateEngine.GEMINI -> {
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(st.activeModel(), "UTF-8")}:generateContent?key=${URLEncoder.encode(key, "UTF-8")}"
-                val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Reply with ONLY: OK"))))).toString()
+                val model = st.activeModel()
+                val url = "https://generativelanguage.googleapis.com/v1beta/models/${URLEncoder.encode(model, "UTF-8")}:generateContent?key=${URLEncoder.encode(key, "UTF-8")}"
+                val genCfg = JSONObject().put("maxOutputTokens", 16).apply {
+                    if (model.contains("flash", ignoreCase = true)) {
+                        put("thinkingConfig", JSONObject().put("thinkingBudget", 0))
+                    }
+                }
+                val body = JSONObject()
+                    .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Reply with ONLY: OK")))))
+                    .put("generationConfig", genCfg)
+                    .toString()
                 val (code, raw) = postHttpJson(url, body)
-                if (code in 200..299) Result.success("Connected (${st.activeModel()})")
+                if (code in 200..299) Result.success("Connected ($model)")
                 else Result.failure(Exception(extractApiError(code, raw)))
             }
             MangaTranslateEngine.CLAUDE -> {
@@ -2722,6 +2746,13 @@ class TranslationOverlayView @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeWidth = 1.5f
     }
+    private val mangaHandFont: android.graphics.Typeface? by lazy {
+        runCatching { android.graphics.Typeface.createFromAsset(context.assets, "fonts/manga_hand.ttf") }.getOrNull()
+    }
+    private val mangaComicFont: android.graphics.Typeface? by lazy {
+        runCatching { android.graphics.Typeface.createFromAsset(context.assets, "fonts/manga_comic.ttf") }.getOrNull()
+    }
+
     private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = AndroidColor.BLACK
         typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -2856,17 +2887,29 @@ class TranslationOverlayView @JvmOverloads constructor(
             }
             val activeBoxPaint = if (useDark) darkBoxPaint else boxPaint
             val activeTextPaint = TextPaint(if (useDark) darkTextPaint else textPaint).apply {
-                typeface = when (curSettings.letterFont) {
-                    1 -> android.graphics.Typeface.create("casual", android.graphics.Typeface.BOLD)
-                    2 -> android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
-                    3 -> android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
-                    else -> android.graphics.Typeface.DEFAULT_BOLD
+                when (curSettings.letterFont) {
+                    1 -> {
+                        typeface = mangaComicFont ?: android.graphics.Typeface.create("casual", android.graphics.Typeface.BOLD)
+                        isFakeBoldText = false
+                    }
+                    2 -> {
+                        typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
+                        isFakeBoldText = false
+                    }
+                    3 -> {
+                        typeface = android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD)
+                        isFakeBoldText = false
+                    }
+                    else -> {
+                        typeface = mangaHandFont ?: mangaComicFont ?: android.graphics.Typeface.DEFAULT_BOLD
+                        isFakeBoldText = mangaHandFont != null
+                    }
                 }
             }
             val displayTrans = when (curSettings.letterCase) {
-                1 -> b.trans.uppercase()
+                1 -> b.trans
                 2 -> b.trans.lowercase().replaceFirstChar { it.uppercaseChar() }
-                else -> b.trans
+                else -> b.trans.uppercase()
             }
             val scaleFactor = curSettings.overlayScale.coerceIn(0.75f, 1.45f)
 
