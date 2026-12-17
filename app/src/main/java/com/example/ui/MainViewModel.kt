@@ -13,6 +13,7 @@ import com.example.data.local.ExtensionSourceEntity
 import com.example.data.local.ExtensionEntity
 import com.example.data.local.MangaEntity
 import com.example.data.repository.MangaRepository
+import com.example.data.source.MangaSource
 import com.example.util.describe
 import com.example.ui.theme.AppAccent
 import kotlinx.coroutines.CancellationException
@@ -415,6 +416,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _catalogHasMore = MutableStateFlow(true)
     val catalogHasMore: StateFlow<Boolean> = _catalogHasMore.asStateFlow()
 
+    private val _catalogLoadMoreError = MutableStateFlow<String?>(null)
+    val catalogLoadMoreError: StateFlow<String?> = _catalogLoadMoreError.asStateFlow()
+
     // Set only when a catalog fetch actually fails with a Cloudflare challenge (not a slow load).
     private val _catalogNeedsVerification = MutableStateFlow(false)
     val catalogNeedsVerification: StateFlow<Boolean> = _catalogNeedsVerification.asStateFlow()
@@ -457,30 +461,81 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var catalogSource = ""
     private var catalogQuery = ""
     private var catalogPage = 1
+    private var consecutiveEmptyFreshPages = 0
+    private var catalogJob: Job? = null
+    private var loadMoreJob: Job? = null
+
+    companion object {
+        // Automatically fill past a single 20-24 item page when opening a source catalog so
+        // users immediately see a rich grid instead of stopping at ~20 entries.
+        private const val INITIAL_CATALOG_TARGET = 60
+        private const val MAX_INITIAL_AUTO_PAGES = 3
+        private const val MAX_CONSECUTIVE_EMPTY_PAGES = 3
+    }
 
     fun loadCatalog(sourceId: String = "", query: String = "", page: Int = 1, mode: String? = null) {
         if (sourceId.isBlank()) return
-        if (mode != null) _catalogMode.value = mode
+        val effectiveMode = mode ?: _catalogMode.value
+        val key = "$sourceId\u0000$query\u0000$effectiveMode"
+        // Re-running the exact same catalog fetch (e.g. returning to Browse after viewing a manga
+        // detail screen, or the debounced search effect firing right after a direct load) is a
+        // no-op — preserve the already-loaded pages, catalogPage, and hasMore state intact.
+        if (page == 1 && key == lastCatalogKey && (_catalogResults.value.isNotEmpty() || _catalogLoading.value)) {
+            return
+        }
+        catalogJob?.cancel()
+        loadMoreJob?.cancel()
+        _catalogMode.value = effectiveMode
         catalogSource = sourceId
         catalogQuery = query
         catalogPage = page
+        consecutiveEmptyFreshPages = 0
+        lastCatalogKey = key
         _catalogHasMore.value = true
         _catalogLoadingMore.value = false
-        val key = "$sourceId\u0000$query\u0000$page\u0000${_catalogMode.value}"
-        // Re-running the exact same catalog fetch (e.g. returning to Browse after viewing a manga
-        // detail screen) is a no-op — the results are already on screen, so don't flash a reload.
-        if (key == lastCatalogKey && _catalogResults.value.isNotEmpty()) return
+        _catalogLoadMoreError.value = null
         // Show the loading state immediately (synchronously), so switching sources / tag jumps never
         // flash the stale grid or the "No manga found" empty state while the fetch coroutine starts.
         _catalogLoading.value = true
         _catalogError.value = null
         _catalogNeedsVerification.value = false
-        viewModelScope.launch {
+        catalogJob = viewModelScope.launch {
             try {
                 _catalogSourceName.value = repository.sourceForManga("$sourceId:x").name
-                _catalogResults.value = repository.searchCatalog(sourceId, query, page, _catalogMode.value)
-                lastCatalogKey = key
+                val firstPage = repository.searchCatalogPage(sourceId, query, page, effectiveMode)
+                val initial = firstPage.mangas.distinctBy { it.id }
+                _catalogResults.value = initial
+                _catalogHasMore.value = firstPage.hasNextPage && initial.isNotEmpty()
+                _catalogLoading.value = false
+
+                // If page 1 returned ~20 items and the source has more pages, pre-fetch up to
+                // MAX_INITIAL_AUTO_PAGES in the background so more comics appear automatically.
+                if (page == 1 && _catalogHasMore.value && initial.size < INITIAL_CATALOG_TARGET) {
+                    _catalogLoadingMore.value = true
+                    try {
+                        var autoPages = 1
+                        while (_catalogHasMore.value &&
+                            _catalogResults.value.size < INITIAL_CATALOG_TARGET &&
+                            autoPages < MAX_INITIAL_AUTO_PAGES
+                        ) {
+                            val nextPage = catalogPage + 1
+                            val fetched = repository.searchCatalogPage(sourceId, query, nextPage, effectiveMode)
+                            autoPages++
+                            appendCatalogPage(nextPage, fetched)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        _catalogLoadMoreError.value = e.describe()
+                        if (looksLikeCloudflare(e)) _catalogNeedsVerification.value = true
+                    } finally {
+                        _catalogLoadingMore.value = false
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
+                lastCatalogKey = null
                 _catalogResults.value = emptyList()
                 _catalogError.value = e.describe()
                 if (looksLikeCloudflare(e)) _catalogNeedsVerification.value = true
@@ -496,35 +551,58 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Append the next catalog page (real pagination: page 2, page 3, ...) to the results shown in
-     *  the catalog grid. Stops automatically when the source returns no new manga (end of list) or
-     *  only items already on screen, so it can never loop the same first-page titles forever. */
+     *  the catalog grid. Uses the source's `hasNextPage` flag and keeps pagination recoverable on
+     *  transient errors instead of falsely ending at the first page. */
     fun loadMoreCatalog() {
         if (catalogSource.isBlank()) return
         if (_catalogLoading.value || _catalogLoadingMore.value || !_catalogHasMore.value) return
         val nextPage = catalogPage + 1
-        viewModelScope.launch {
+        loadMoreJob = viewModelScope.launch {
             _catalogLoadingMore.value = true
+            _catalogLoadMoreError.value = null
             try {
-                val fetched = repository.searchCatalog(catalogSource, catalogQuery, nextPage, _catalogMode.value)
-                val existingIds = _catalogResults.value.map { it.id }.toHashSet()
-                val fresh = fetched.filter { it.id !in existingIds }
-                if (fresh.isEmpty()) {
-                    _catalogHasMore.value = false
-                } else {
-                    _catalogResults.value += fresh
-                    catalogPage = nextPage
-                }
+                val fetched = repository.searchCatalogPage(catalogSource, catalogQuery, nextPage, _catalogMode.value)
+                appendCatalogPage(nextPage, fetched)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
-                _catalogHasMore.value = false
+                _catalogLoadMoreError.value = e.describe()
+                if (looksLikeCloudflare(e)) _catalogNeedsVerification.value = true
             } finally {
                 _catalogLoadingMore.value = false
             }
         }
     }
 
+    /** Append deduplicated items from [fetched] at [nextPage] and update pagination state. */
+    private fun appendCatalogPage(nextPage: Int, fetched: MangaSource.CatalogPage) {
+        val existingIds = _catalogResults.value.mapTo(HashSet()) { it.id }
+        val fresh = fetched.mangas.distinctBy { it.id }.filter { it.id !in existingIds }
+        if (fresh.isNotEmpty()) {
+            _catalogResults.value += fresh
+            consecutiveEmptyFreshPages = 0
+        } else {
+            consecutiveEmptyFreshPages++
+        }
+        if (fetched.mangas.isNotEmpty()) {
+            catalogPage = nextPage
+        }
+        _catalogHasMore.value =
+            fetched.hasNextPage &&
+            fetched.mangas.isNotEmpty() &&
+            consecutiveEmptyFreshPages < MAX_CONSECUTIVE_EMPTY_PAGES
+    }
+
     fun clearCatalog() {
+        catalogJob?.cancel()
+        loadMoreJob?.cancel()
         _catalogResults.value = emptyList()
         _catalogError.value = null
+        _catalogLoadMoreError.value = null
+        _catalogLoading.value = false
+        _catalogLoadingMore.value = false
+        _catalogHasMore.value = true
+        consecutiveEmptyFreshPages = 0
         lastCatalogKey = null
     }
 

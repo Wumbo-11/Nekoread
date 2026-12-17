@@ -28,12 +28,30 @@ interface MangaSource {
     val userAgent: String
         get() = ""
 
+    data class CatalogPage(
+        val mangas: List<MangaEntity>,
+        val hasNextPage: Boolean
+    )
+
     suspend fun search(query: String, page: Int): List<MangaEntity>
     suspend fun latest(page: Int): List<MangaEntity>
 
     /** "Popular" browse list (Tadami's Popular tab). Default: same as [latest] for sources
      *  without a dedicated popular endpoint. */
     suspend fun popular(page: Int): List<MangaEntity> = latest(page)
+
+    /** Page-aware browse methods that preserve the source's `hasNextPage` signal. */
+    suspend fun searchPage(query: String, page: Int): CatalogPage =
+        search(query, page).let { CatalogPage(it, it.isNotEmpty()) }
+
+    suspend fun latestPage(page: Int): CatalogPage =
+        latest(page).let { CatalogPage(it, it.isNotEmpty()) }
+
+    suspend fun popularPage(page: Int): CatalogPage =
+        popular(page).let { CatalogPage(it, it.isNotEmpty()) }
+
+    suspend fun searchByTagPage(tag: String, page: Int): CatalogPage =
+        searchByTag(tag, page).let { CatalogPage(it, it.isNotEmpty()) }
     suspend fun getDetails(fullMangaId: String): MangaEntity
     suspend fun getChapters(fullMangaId: String): List<ChapterEntity>
 

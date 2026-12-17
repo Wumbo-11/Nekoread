@@ -95,16 +95,22 @@ class MangaRepository(private val db: AppDatabase, private val app: Application)
     /** Live catalog search against a real source. Results are upserted so the detail screen works offline.
      *  A query prefixed with "tag:" (e.g. "tag:Action") searches by tag/genre instead of title.
      *  An empty query loads Latest (Tadami's Latest tab); [mode] "popular" loads the source's
-     *  Popular tab instead. */
-    suspend fun searchCatalog(sourceId: String, query: String, page: Int, mode: String = "latest"): List<MangaEntity> = withContext(Dispatchers.IO) {
+     *  Popular tab instead. Returns [MangaSource.CatalogPage] preserving `hasNextPage`. */
+    suspend fun searchCatalogPage(
+        sourceId: String,
+        query: String,
+        page: Int,
+        mode: String = "latest"
+    ): MangaSource.CatalogPage = withContext(Dispatchers.IO) {
         val src = SourceRegistry.source(sourceId)
-        val results = when {
-            mode == "popular" && query.isBlank() -> src.popular(page)
-            mode == "top_rated" && query.isBlank() -> src.popular(page)
-            query.startsWith("tag:") -> src.searchByTag(query.removePrefix("tag:").trim(), page)
-            query.isBlank() -> src.latest(page)
-            else -> src.search(query, page)
+        val resultPage = when {
+            mode == "popular" && query.isBlank() -> src.popularPage(page)
+            mode == "top_rated" && query.isBlank() -> src.popularPage(page)
+            query.startsWith("tag:") -> src.searchByTagPage(query.removePrefix("tag:").trim(), page)
+            query.isBlank() -> src.latestPage(page)
+            else -> src.searchPage(query, page)
         }
+        val results = resultPage.mangas
         if (results.isNotEmpty()) {
             // Never overwrite rows that are already tracked (library state, reading progress).
             val fresh = mutableListOf<MangaEntity>()
@@ -115,8 +121,11 @@ class MangaRepository(private val db: AppDatabase, private val app: Application)
                 db.mangaDao().insertMangaList(fresh)
             }
         }
-        results
+        resultPage
     }
+
+    suspend fun searchCatalog(sourceId: String, query: String, page: Int, mode: String = "latest"): List<MangaEntity> =
+        searchCatalogPage(sourceId, query, page, mode).mangas
 
     /** Make sure a manga fetched from a catalog exists in the DB before opening its detail screen,
      *  and always refresh its details from the source so the description/genres/status stay current

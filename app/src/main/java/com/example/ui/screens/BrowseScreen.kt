@@ -66,7 +66,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,6 +120,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -262,6 +262,7 @@ fun BrowseScreen(
     val catalogMode: String by viewModel.catalogMode.collectAsStateWithLifecycle()
     val catalogLoadingMore: Boolean by viewModel.catalogLoadingMore.collectAsStateWithLifecycle()
     val catalogHasMore: Boolean by viewModel.catalogHasMore.collectAsStateWithLifecycle()
+    val catalogLoadMoreError: String? by viewModel.catalogLoadMoreError.collectAsStateWithLifecycle()
     val catalogNeedsVerification: Boolean by viewModel.catalogNeedsVerification.collectAsStateWithLifecycle()
 
     val globalSections: List<GlobalSearchSection> by viewModel.globalSections.collectAsStateWithLifecycle()
@@ -604,13 +605,19 @@ fun BrowseScreen(
                     onRetry = { viewModel.loadCatalog(activeSourceId, searchQuery, 1, catalogMode) },
                     onGenreSelect = { q ->
                         if (activeSourceId.isNotBlank()) {
-                            viewModel.setCatalogMode("filter")
-                            viewModel.loadCatalog(activeSourceId, q, 1, "filter")
+                            val targetMode = if (q.isBlank()) {
+                                if (catalogMode == "filter") "latest" else catalogMode
+                            } else {
+                                "filter"
+                            }
+                            viewModel.setCatalogMode(targetMode)
+                            viewModel.loadCatalog(activeSourceId, q, 1, targetMode)
                         }
                     },
                     onMangaClick = onMangaClick,
                     isLoadingMore = catalogLoadingMore,
                     hasMore = catalogHasMore,
+                    loadMoreError = catalogLoadMoreError,
                     onLoadMore = { viewModel.loadMoreCatalog() },
                     onOpenWebView = { url ->
                         webviewTarget = url to sourceUserAgent(activeSourceId)
@@ -693,8 +700,13 @@ fun BrowseScreen(
             userAgent = ua,
             onDismiss = {
                 webviewTarget = null
-                // Re-load the active source so a freshly solved cf_clearance takes effect.
-                viewModel.loadCatalog(activeSourceId, searchQuery)
+                // Re-load the active source (or resume pagination if page 1 is already shown)
+                // so a freshly solved cf_clearance takes effect.
+                if (catalogResults.isNotEmpty() && catalogLoadMoreError != null) {
+                    viewModel.loadMoreCatalog()
+                } else {
+                    viewModel.loadCatalog(activeSourceId, searchQuery)
+                }
                 // If the user was verifying from the global search tab, re-run that search too —
                 // a source that just got verified will now return its results.
                 if (selectedTabIndex == TAB_GLOBAL && globalQuery.isNotBlank()) {
@@ -1177,6 +1189,7 @@ fun CatalogTabContent(
     onMangaClick: (String) -> Unit,
     isLoadingMore: Boolean = false,
     hasMore: Boolean = true,
+    loadMoreError: String? = null,
     onLoadMore: () -> Unit = {},
     onOpenWebView: (String) -> Unit
 ) {
@@ -1230,13 +1243,21 @@ fun CatalogTabContent(
             com.example.ui.components.ProModeRow(mode = mode, onModeChange = onModeChange, modifier = Modifier.fillMaxWidth())
             Spacer(modifier = Modifier.height(8.dp))
             run {
-                var genreSel by remember { mutableStateOf("All") }
                 val genres = listOf("All", "Action", "Romance", "Comedy", "Isekai", "Drama")
+                val genreSel = remember(searchQuery) {
+                    when {
+                        searchQuery.isBlank() -> "All"
+                        searchQuery.startsWith("tag:") -> {
+                            val tag = searchQuery.removePrefix("tag:").trim()
+                            genres.firstOrNull { it.equals(tag, ignoreCase = true) } ?: ""
+                        }
+                        else -> ""
+                    }
+                }
                 com.example.ui.components.ProGenreRow(
                     genres = genres,
                     selected = genreSel,
                     onSelect = { g ->
-                        genreSel = g
                         val q = if (g == "All") "" else "tag:$g"
                         onSearchQueryChange(q)
                         onGenreSelect(q)
@@ -1321,21 +1342,21 @@ fun CatalogTabContent(
             else -> {
                 val gridState = rememberLazyGridState()
                 AppScrollProbe("catalog", gridState)
-                // Infinite scroll: when the user scrolls near the bottom and there are more real
-                // pages (page 2, page 3, ...) to load, fetch the next one and append it.
-                // Keyed on the flags so the derived state re-reads them: a keyless `remember` captured
-                // the first composition's hasMore/isLoadingMore/isLoading and never saw them change,
-                // so the near-bottom edge could re-fire onLoadMore (extra fetches + composition while
-                // the user is still flinging).
-                val shouldLoadMore by remember(hasMore, isLoadingMore, isLoading) {
-                    derivedStateOf {
-                        val last = gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-                        val total = gridState.layoutInfo.totalItemsCount
-                        last >= total - 6 && hasMore && !isLoadingMore && !isLoading
+                // Infinite scroll: prefetch the next page when the user approaches the bottom
+                // (within 12 items = 4 rows), re-evaluating whenever results.size or loading flags
+                // change so scrolling through hundreds of pages never stalls after page 1.
+                LaunchedEffect(gridState, results.size, hasMore, isLoadingMore, isLoading, loadMoreError) {
+                    if (!hasMore || isLoadingMore || isLoading || loadMoreError != null) return@LaunchedEffect
+                    snapshotFlow {
+                        val info = gridState.layoutInfo
+                        val last = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                        val total = info.totalItemsCount
+                        total > 0 && last >= total - 12
                     }
-                }
-                LaunchedEffect(shouldLoadMore) {
-                    if (shouldLoadMore) onLoadMore()
+                        .distinctUntilChanged()
+                        .collect { nearEnd ->
+                            if (nearEnd) onLoadMore()
+                        }
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
@@ -1351,19 +1372,57 @@ fun CatalogTabContent(
                             onClick = { onMangaClick(manga.id) }
                         )
                     }
-                    if (isLoadingMore || !hasMore) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 20.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isLoadingMore) {
-                                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                                } else {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            when {
+                                isLoadingMore -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                                        Text(
+                                            text = "Loading more... (${results.size})",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        )
+                                    }
+                                }
+                                loadMoreError != null -> {
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = loadMoreError,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = MaterialTheme.colorScheme.error
+                                            ),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        OutlinedButton(onClick = onLoadMore) {
+                                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Load more (${results.size})")
+                                        }
+                                    }
+                                }
+                                hasMore -> {
+                                    OutlinedButton(onClick = onLoadMore) {
+                                        Text("Load more (${results.size})")
+                                    }
+                                }
+                                else -> {
                                     Text(
-                                        text = "End of results",
+                                        text = "End of results (${results.size})",
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

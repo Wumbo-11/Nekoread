@@ -120,10 +120,12 @@ class TachiyomiHttpSourceAdapter(
     private suspend fun <T> withMangaLock(mangaUrl: String, block: suspend () -> T): T =
         mangaLocks.getOrPut(mangaUrl) { Mutex() }.withLock { block() }
 
-    override suspend fun search(query: String, page: Int): List<MangaEntity> = withContext(Dispatchers.IO) {
-        loading("search") { ext.getSearchManga(page, query, FilterList()) }
-            .mangas
-            .map { it.toManga() }
+    override suspend fun search(query: String, page: Int): List<MangaEntity> =
+        searchPage(query, page).mangas
+
+    override suspend fun searchPage(query: String, page: Int): MangaSource.CatalogPage = withContext(Dispatchers.IO) {
+        val mp = loading("search") { ext.getSearchManga(page, query, FilterList()) }
+        MangaSource.CatalogPage(mp.mangas.map { it.toManga() }, mp.hasNextPage)
     }
 
     // Tag search for extension sources: most extensions declare their genres as TriState
@@ -133,7 +135,10 @@ class TachiyomiHttpSourceAdapter(
     // Mihon's filter UI uses). That lists every manga carrying the genre instead of a
     // fuzzy title match. Sources with a genre Select get the matching option picked.
     // Only when no filter matches the tag is there a plain keyword-search fallback.
-    override suspend fun searchByTag(tag: String, page: Int): List<MangaEntity> = withContext(Dispatchers.IO) {
+    override suspend fun searchByTag(tag: String, page: Int): List<MangaEntity> =
+        searchByTagPage(tag, page).mangas
+
+    override suspend fun searchByTagPage(tag: String, page: Int): MangaSource.CatalogPage = withContext(Dispatchers.IO) {
         val base = runCatching { ext.getFilterList() }.getOrNull().orEmpty()
         val wanted = tag.trim()
         fun triStates(filters: List<Filter<*>>): List<Filter.TriState> = buildList {
@@ -154,7 +159,7 @@ class TachiyomiHttpSourceAdapter(
         val select = base.filterIsInstance<Filter.Select<*>>().firstOrNull { s ->
             s.values.any { v -> normTag(v.toString()) == normTag(wanted) }
         }
-        loading("searchByTag") {
+        val mp = loading("searchByTag") {
             when {
                 genre != null -> {
                     genre.state = Filter.TriState.STATE_INCLUDE
@@ -167,21 +172,26 @@ class TachiyomiHttpSourceAdapter(
                 }
                 else -> ext.getSearchManga(page, tag, FilterList())
             }
-        }.mangas.map { it.toManga() }
+        }
+        MangaSource.CatalogPage(mp.mangas.map { it.toManga() }, mp.hasNextPage)
     }
 
     private fun normTag(s: String): String = s.lowercase().filter { it.isLetterOrDigit() }
 
-    override suspend fun latest(page: Int): List<MangaEntity> = withContext(Dispatchers.IO) {
-        loading("latest") { ext.getLatestUpdates(page) }
-            .mangas
-            .map { it.toManga() }
+    override suspend fun latest(page: Int): List<MangaEntity> =
+        latestPage(page).mangas
+
+    override suspend fun latestPage(page: Int): MangaSource.CatalogPage = withContext(Dispatchers.IO) {
+        val mp = loading("latest") { ext.getLatestUpdates(page) }
+        MangaSource.CatalogPage(mp.mangas.map { it.toManga() }, mp.hasNextPage)
     }
 
-    override suspend fun popular(page: Int): List<MangaEntity> = withContext(Dispatchers.IO) {
-        loading("popular") { ext.getPopularManga(page) }
-            .mangas
-            .map { it.toManga() }
+    override suspend fun popular(page: Int): List<MangaEntity> =
+        popularPage(page).mangas
+
+    override suspend fun popularPage(page: Int): MangaSource.CatalogPage = withContext(Dispatchers.IO) {
+        val mp = loading("popular") { ext.getPopularManga(page) }
+        MangaSource.CatalogPage(mp.mangas.map { it.toManga() }, mp.hasNextPage)
     }
 
     override suspend fun getDetailsAndChapters(fullMangaId: String): Pair<MangaEntity, List<ChapterEntity>> =
