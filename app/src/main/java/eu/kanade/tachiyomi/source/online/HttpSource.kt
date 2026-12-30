@@ -480,6 +480,15 @@ abstract class HttpSource : CatalogueSource {
         return GET(page.imageUrl!!, headers)
     }
 
+    /**
+     * Returns the request for the music of [Page.musicKey].
+     *
+     * @since tachiyomix 1.7
+     */
+    protected open suspend fun musicRequest(page: Page): Request {
+        throw UnsupportedOperationException("musicRequest not implemented")
+    }
+
     private fun triggerNextChapterPrefetch(chapter: SChapter) {
         val chapterKey = "${id}_${chapter.url}"
         val mangaKey = chapterToMangaUrl[chapterKey] ?: return

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.source
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.SManga
 import rx.Observable
 import tachiyomi.core.common.util.lang.awaitSingle
 
@@ -56,6 +57,35 @@ interface CatalogueSource : MangaSource {
      * Returns the list of filters for the source.
      */
     fun getFilterList(): FilterList
+
+    /**
+     * Whether parsing related mangas in manga page or extension provide custom related mangas request.
+     *
+     * @since tachiyomix 1.6
+     */
+    val supportsRelatedMangas: Boolean get() = false
+
+    /**
+     * Extensions don't want to use the app's fallback related-manga search.
+     *
+     * @since tachiyomix 1.6
+     */
+    val disableRelatedMangasBySearch: Boolean get() = false
+
+    /**
+     * Disable showing any related titles.
+     *
+     * @since tachiyomix 1.6
+     */
+    val disableRelatedMangas: Boolean get() = false
+
+    /**
+     * Fetch related mangas for a manga from source/site.
+     *
+     * @since tachiyomix 1.6
+     */
+    suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> =
+        throw UnsupportedOperationException("Unsupported!")
 
     @Deprecated(
         "Use the non-RxJava API instead",

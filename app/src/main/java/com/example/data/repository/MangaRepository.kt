@@ -152,7 +152,7 @@ class MangaRepository(private val db: AppDatabase, private val app: Application)
                     lastReadTimestamp = existing.lastReadTimestamp,
                     unreadCount = existing.unreadCount,
                     bookmarkCount = existing.bookmarkCount,
-                    rating = existing.rating
+                    rating = if (fresh.rating != 4.8f) fresh.rating else existing.rating
                 )
             )
         }
@@ -263,7 +263,7 @@ class MangaRepository(private val db: AppDatabase, private val app: Application)
                         lastReadTimestamp = existingManga.lastReadTimestamp,
                         unreadCount = existingManga.unreadCount,
                         bookmarkCount = existingManga.bookmarkCount,
-                        rating = existingManga.rating
+                        rating = if (freshManga.rating != 4.8f) freshManga.rating else existingManga.rating
                     )
                 )
             }

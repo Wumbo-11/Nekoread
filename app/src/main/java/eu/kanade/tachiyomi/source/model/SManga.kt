@@ -21,7 +21,15 @@ interface SManga : Serializable {
 
     var status: Int
 
-    var rating: Float
+    /**
+     * Source-provided rating of the manga.
+     *
+     * `null` if the source has no rating for it.
+     *
+     * @see Rating
+     * @since tachiyomix 1.7
+     */
+    var rating: Rating?
 
     var thumbnail_url: String?
 
@@ -60,6 +68,18 @@ interface SManga : Serializable {
         it.memo = memo
     }
 
+    /**
+     * Rating of a manga on the source.
+     *
+     * @property score Percentile score, between 0 and 100.
+     * @property votes Number of ratings behind [score], `null` if unknown.
+     * @since tachiyomix 1.7
+     */
+    class Rating(
+        val score: Int,
+        val votes: Int? = null,
+    ) : Serializable
+
     companion object {
         const val UNKNOWN = 0
         const val ONGOING = 1
@@ -68,6 +88,20 @@ interface SManga : Serializable {
         const val PUBLISHING_FINISHED = 4
         const val CANCELLED = 5
         const val ON_HIATUS = 6
+
+        /**
+         * The source stopped releasing the manga, while its publication goes on.
+         *
+         * @since tachiyomix 1.7
+         */
+        const val DROPPED = 7
+
+        /**
+         * The manga is announced but hasn't started publishing.
+         *
+         * @since tachiyomix 1.7
+         */
+        const val UPCOMING = 8
 
         fun create(): SManga {
             return SMangaImpl()

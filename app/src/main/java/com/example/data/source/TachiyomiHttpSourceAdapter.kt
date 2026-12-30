@@ -82,10 +82,11 @@ class TachiyomiHttpSourceAdapter(
         status = when (status) {
             SManga.COMPLETED -> "COMPLETED"
             SManga.ON_HIATUS -> "HIATUS"
-            SManga.CANCELLED -> "CANCELLED"
+            SManga.CANCELLED, SManga.DROPPED -> "CANCELLED"
             else -> "ONGOING"
         },
         type = "MANGA",
+        rating = rating?.score?.let { (it / 20f).coerceIn(0f, 5f) } ?: 4.8f,
         genres = genre ?: ""
     )
 

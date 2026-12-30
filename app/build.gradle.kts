@@ -18,8 +18,8 @@ android {
     applicationId = "com.nekoread.manga"
     minSdk = 24
     targetSdk = 36
-    versionCode = project.providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(228)
-    versionName = project.providers.gradleProperty("versionName").getOrElse("2.2.8")
+    versionCode = project.providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(229)
+    versionName = project.providers.gradleProperty("versionName").getOrElse("2.2.9")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
