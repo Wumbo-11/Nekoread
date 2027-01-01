@@ -78,10 +78,11 @@ class UpdateDownloadService : Service() {
 
     private fun download(url: String): File {
         val dest = File(filesDir, "updates/nekoread-update.apk")
-        val client = OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(120, TimeUnit.SECONDS)
-            .build()
+        val client = eu.kanade.tachiyomi.network.NetworkArmor.applyTo(
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(120, TimeUnit.SECONDS)
+        ).build()
         val request = Request.Builder().url(url).build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")

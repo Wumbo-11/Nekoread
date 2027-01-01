@@ -36,17 +36,20 @@ object MangaDexSource : MangaSource {
     private const val CH_PREFIX = "mangadex:ch:"
     private const val PAGE_SIZE = 20
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(45, TimeUnit.SECONDS)
-        .callTimeout(60, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            val request = chain.request().newBuilder()
-                .header("User-Agent", "Nekoread/1.0 (Android manga reader; +https://github.com/codegeasse1/Nekoread)")
-                .build()
-            chain.proceed(request)
-        }
-        .build()
+    private val client: OkHttpClient by lazy {
+        eu.kanade.tachiyomi.network.NetworkArmor.applyTo(
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .callTimeout(60, TimeUnit.SECONDS)
+                .addInterceptor { chain ->
+                    val request = chain.request().newBuilder()
+                        .header("User-Agent", "Nekoread/1.0 (Android manga reader; +https://github.com/codegeasse1/Nekoread)")
+                        .build()
+                    chain.proceed(request)
+                }
+        ).build()
+    }
 
     private fun rawMangaId(fullId: String): String = fullId.removePrefix(ID_PREFIX)
     private fun fullMangaId(rawId: String): String = ID_PREFIX + rawId

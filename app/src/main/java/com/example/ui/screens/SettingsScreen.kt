@@ -29,11 +29,14 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tag
+import eu.kanade.tachiyomi.network.DohProvider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -129,9 +132,11 @@ fun SettingsScreen(
     var newCategoryInput by remember { mutableStateOf("") }
     var showReaderModeDialog by remember { mutableStateOf(false) }
     var showReaderBgDialog by remember { mutableStateOf(false) }
+    var showDohDialog by remember { mutableStateOf(false) }
     var busyMessage by remember { mutableStateOf<String?>(null) }
     var readerExpanded by remember { mutableStateOf(true) }
     var libraryExpanded by remember { mutableStateOf(true) }
+    var networkExpanded by remember { mutableStateOf(true) }
     var dataExpanded by remember { mutableStateOf(true) }
     var navMenuExpanded by remember { mutableStateOf(true) }
     var appearanceExpanded by remember { mutableStateOf(true) }
@@ -142,6 +147,8 @@ fun SettingsScreen(
     val showPageNumber: Boolean by viewModel.showPageNumber.collectAsStateWithLifecycle()
     val appAccent: AppAccent by viewModel.appAccent.collectAsStateWithLifecycle()
     val amoledMode: Boolean by viewModel.amoledMode.collectAsStateWithLifecycle()
+    val antiDpiEnabled: Boolean by viewModel.antiDpiEnabled.collectAsStateWithLifecycle()
+    val dohProvider: DohProvider by viewModel.dohProvider.collectAsStateWithLifecycle()
     val hiddenNavTabs: Set<String> by viewModel.hiddenNavTabs.collectAsStateWithLifecycle()
 
     // Real export: user picks where to save the backup JSON (SAF).
@@ -352,6 +359,37 @@ fun SettingsScreen(
 
             item {
                 ProSettingsSection(
+                    icon = Icons.Default.Security,
+                    title = "Network & Anti-DPI",
+                    subtitle = "Bypass blokir ISP (SNI reset) & DNS terenkripsi tanpa VPN",
+                    expanded = networkExpanded,
+                    onToggle = { networkExpanded = !networkExpanded },
+                    content = {
+                        ProSettingRow(
+                            icon = Icons.Default.Security,
+                            title = "Anti-DPI Bypass (SNI Split)",
+                            subtitle = "Pecah paket TLS ClientHello + TLS 1.3 Conscrypt agar tidak kena Connection reset by peer",
+                            trailing = {
+                                Switch(
+                                    checked = antiDpiEnabled,
+                                    onCheckedChange = { viewModel.setAntiDpiEnabled(it) }
+                                )
+                            },
+                            onClick = { viewModel.setAntiDpiEnabled(!antiDpiEnabled) }
+                        )
+                        ProSettingRow(
+                            icon = Icons.Default.Dns,
+                            title = "DNS over HTTPS (DoH)",
+                            subtitle = dohProvider.label,
+                            trailing = { ProDropdownPill(dohProvider.label, { showDohDialog = true }) },
+                            onClick = { showDohDialog = true }
+                        )
+                    }
+                )
+            }
+
+            item {
+                ProSettingsSection(
                     icon = Icons.Default.Storage,
                     title = "Data",
                     subtitle = "Backup and restore your app data",
@@ -478,6 +516,36 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showReaderBgDialog = false }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showDohDialog) {
+        AlertDialog(
+            onDismissRequest = { showDohDialog = false },
+            title = { Text("DNS over HTTPS (DoH)") },
+            text = {
+                Column {
+                    DohProvider.entries.forEach { provider ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.setDohProvider(provider); showDohDialog = false }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = dohProvider == provider,
+                                onClick = { viewModel.setDohProvider(provider); showDohDialog = false }
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(provider.label)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDohDialog = false }) { Text("Close") }
             }
         )
     }

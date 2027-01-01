@@ -16,6 +16,8 @@ import com.example.data.repository.MangaRepository
 import com.example.data.source.MangaSource
 import com.example.util.describe
 import com.example.ui.theme.AppAccent
+import eu.kanade.tachiyomi.network.DohProvider
+import eu.kanade.tachiyomi.network.NetworkArmor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -91,6 +93,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _amoledMode = MutableStateFlow(false)
     val amoledMode: StateFlow<Boolean> = _amoledMode.asStateFlow()
+
+    private val _antiDpiEnabled = MutableStateFlow(true)
+    val antiDpiEnabled: StateFlow<Boolean> = _antiDpiEnabled.asStateFlow()
+
+    private val _dohProvider = MutableStateFlow(DohProvider.CLOUDFLARE)
+    val dohProvider: StateFlow<DohProvider> = _dohProvider.asStateFlow()
 
     private val _hiddenNavTabs = MutableStateFlow<Set<String>>(emptySet())
     val hiddenNavTabs: StateFlow<Set<String>> = _hiddenNavTabs.asStateFlow()
@@ -250,6 +258,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _showPageNumber.value = prefs.getBoolean("show_page_number", true)
         _appAccent.value = runCatching { AppAccent.valueOf(prefs.getString("app_accent", AppAccent.VIOLET.name)!!) }.getOrDefault(AppAccent.VIOLET)
         _amoledMode.value = prefs.getBoolean("amoled_mode", false)
+        NetworkArmor.init(application)
+        _antiDpiEnabled.value = NetworkArmor.antiDpiEnabled
+        _dohProvider.value = NetworkArmor.dohProvider
         _hiddenNavTabs.value = prefs.getStringSet("hidden_nav_tabs", emptySet())?.toSet() ?: emptySet()
         _hiddenReaderButtons.value = prefs.getStringSet("hidden_reader_buttons", emptySet())?.toSet() ?: emptySet()
         _readerBrightness.value = prefs.getInt("reader_ps_brightness", 0).coerceIn(-100, 100)
@@ -719,6 +730,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setAmoledMode(enabled: Boolean) {
         _amoledMode.value = enabled
         prefs.edit().putBoolean("amoled_mode", enabled).apply()
+    }
+
+    fun setAntiDpiEnabled(enabled: Boolean) {
+        _antiDpiEnabled.value = enabled
+        NetworkArmor.setAntiDpiEnabled(enabled)
+    }
+
+    fun setDohProvider(provider: DohProvider) {
+        _dohProvider.value = provider
+        NetworkArmor.setDohProvider(provider)
     }
 
     fun setNavTabVisible(tabId: String, visible: Boolean) {

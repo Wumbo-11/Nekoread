@@ -54,10 +54,13 @@ object AppUpdater {
 
     private const val RELEASE_API = "https://api.github.com/repos/Wumbo-11/Nekoread/releases/latest"
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build()
+    private val client: OkHttpClient by lazy {
+        eu.kanade.tachiyomi.network.NetworkArmor.applyTo(
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+        ).build()
+    }
 
     private fun prefs(context: Context) =
         context.getSharedPreferences("nekoread_settings", Context.MODE_PRIVATE)

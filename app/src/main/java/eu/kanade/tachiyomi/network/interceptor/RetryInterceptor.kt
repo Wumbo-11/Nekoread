@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.network.interceptor
 
+import eu.kanade.tachiyomi.network.NetworkArmor
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.io.IOException
+import javax.net.ssl.SSLException
 
 /**
  * Transparent retry for transient server-side failures on idempotent requests. Sources like
@@ -10,16 +12,20 @@ import java.io.IOException
  * observed) for a few seconds and then recover — without a retry the catalog/chapter request just
  * surfaces "Couldn't reach 4KHD" even though the site is fine a moment later.
  *
+ * Also handles automatic per-host Anti-DPI fallback: if a quirky legacy server rejects split TLS
+ * ClientHello records with a protocol SSLException, the host is downgraded (`TLS_RECORD_SPLIT` ->
+ * `TCP_SPLIT` -> `DIRECT`) and retried immediately.
+ *
  * Only 500/502/503/504 are retried, plus dropped connections / read timeouts (IOException), at most
- * once with a short backoff, and only for GET/HEAD requests (extension traffic is all GETs). 429 is
+ * twice with a short backoff, and only for GET/HEAD requests (extension traffic is all GETs). 429 is
  * deliberately NOT retried — it means the CDN is rate-limiting us, and re-spamming it just extends
  * the wait (which is what made reader pages hang for 20-30s while the CDN throttled). The retry
  * count is carried on the request itself so a re-entrant chain (e.g. the Cloudflare interceptor
  * re-proceeding) can never loop forever.
  */
 class RetryInterceptor(
-    private val maxRetries: Int = 1,
-    private val initialBackoffMs: Long = 600L,
+    private val maxRetries: Int = 2,
+    private val initialBackoffMs: Long = 500L,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -37,6 +43,18 @@ class RetryInterceptor(
                     return response
                 }
                 response.close()
+            } catch (e: SSLException) {
+                if (NetworkArmor.shouldDowngradeOnSslError(e) &&
+                    NetworkArmor.downgradeHost(request.url.host) &&
+                    attempt < maxRetries
+                ) {
+                    attempt++
+                    request = original.newBuilder()
+                        .header(RETRY_COUNT_HEADER, attempt.toString())
+                        .build()
+                    continue
+                }
+                if (attempt >= maxRetries) throw e
             } catch (e: IOException) {
                 // Connection reset/timeout mid-flight — the site may just have been busy. Only
                 // surface it after the retries are exhausted.

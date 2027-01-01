@@ -18,8 +18,8 @@ android {
     applicationId = "com.nekoread.manga"
     minSdk = 24
     targetSdk = 36
-    versionCode = project.providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(229)
-    versionName = project.providers.gradleProperty("versionName").getOrElse("2.2.9")
+    versionCode = project.providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(230)
+    versionName = project.providers.gradleProperty("versionName").getOrElse("2.2.10")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -136,7 +136,9 @@ dependencies {
   // with OkHttp 5's CompressionInterceptor and reference okhttp3.brotli/zstd â these must be on
   // the app classpath or those extensions die with NoClassDefFoundError. Same set as Tadami.
   implementation(libs.okhttp.brotli)
+  implementation(libs.okhttp.dnsoverhttps)
   implementation(libs.okhttp.zstd)
+  implementation(libs.conscrypt.android)
   implementation(libs.zstd.kmp.okio)
   // Tachiyomi-style extension engine (Tadami/Mihon compatible): these runtime libs are what
   // loaded extension APKs link against.

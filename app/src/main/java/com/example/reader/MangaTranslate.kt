@@ -1887,11 +1887,12 @@ object MangaTranslateRuntime {
     }
 
     private val httpClient: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(20, TimeUnit.SECONDS)
-            .readTimeout(45, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
+        eu.kanade.tachiyomi.network.NetworkArmor.applyTo(
+            OkHttpClient.Builder()
+                .connectTimeout(20, TimeUnit.SECONDS)
+                .readTimeout(45, TimeUnit.SECONDS)
+                .writeTimeout(30, TimeUnit.SECONDS)
+        ).build()
     }
 
     private fun httpGetQuiet(url: String): okhttp3.Response {

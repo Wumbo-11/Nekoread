@@ -43,35 +43,38 @@ class NetworkHelper(context: Context) {
     @Volatile
     var currentActivity: android.app.Activity? = null
 
+    private val connectionPool = okhttp3.ConnectionPool(
+        maxIdleConnections = 15,
+        keepAliveDuration = 5,
+        timeUnit = TimeUnit.MINUTES,
+    ).also { NetworkArmor.trackConnectionPool(it) }
+
     private val clientBuilder: OkHttpClient.Builder = run {
-        OkHttpClient.Builder()
-            .cookieJar(cookieJar)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .callTimeout(2, TimeUnit.MINUTES)
-            .dispatcher(
-                okhttp3.Dispatcher().apply {
-                    maxRequests = 64
-                    maxRequestsPerHost = 8
-                },
-            )
-            .connectionPool(
-                okhttp3.ConnectionPool(
-                    maxIdleConnections = 15,
-                    keepAliveDuration = 5,
-                    timeUnit = TimeUnit.MINUTES,
-                ),
-            )
-            .cache(
-                Cache(
-                    directory = File(context.cacheDir, "network_cache"),
-                    maxSize = 64L * 1024 * 1024,
-                ),
-            )
-            .addInterceptor(UncaughtExceptionInterceptor())
-            .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
-            .addInterceptor(ApexWwwRetryInterceptor())
-            .addInterceptor(RetryInterceptor())
+        NetworkArmor.init(context)
+        NetworkArmor.applyTo(
+            OkHttpClient.Builder()
+                .cookieJar(cookieJar)
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(2, TimeUnit.MINUTES)
+                .dispatcher(
+                    okhttp3.Dispatcher().apply {
+                        maxRequests = 64
+                        maxRequestsPerHost = 8
+                    },
+                )
+                .connectionPool(connectionPool)
+                .cache(
+                    Cache(
+                        directory = File(context.cacheDir, "network_cache"),
+                        maxSize = 64L * 1024 * 1024,
+                    ),
+                )
+                .addInterceptor(UncaughtExceptionInterceptor())
+                .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
+                .addInterceptor(ApexWwwRetryInterceptor())
+                .addInterceptor(RetryInterceptor()),
+        )
     }
 
     /** The one client extensions use. Automatically solves Cloudflare challenges via a hidden WebView. */
